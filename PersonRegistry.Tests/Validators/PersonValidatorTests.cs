@@ -63,7 +63,7 @@ namespace PersonRegistry.Tests.Validators
 
             Assert.IsFalse(result.IsValid);
             CollectionAssert.Contains(result.Errors as System.Collections.ICollection,
-                "Los nombres solo aceptan letras del alfabeto latino.");
+                "Los nombres solo aceptan letras del alfabeto.");
         }
 
         [TestMethod]
@@ -130,7 +130,7 @@ namespace PersonRegistry.Tests.Validators
 
             Assert.IsFalse(result.IsValid);
             CollectionAssert.Contains(result.Errors as System.Collections.ICollection,
-                "Debe registrarse al menos un correo electrónico o una dirección física.");
+                "Debe registrarse al menos un correo electrónico o una dirección.");
         }
 
         [TestMethod]
