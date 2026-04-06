@@ -1151,4 +1151,5 @@ Todos los proyectos comparten las siguientes referencias del framework:
 
 > **Versión del documento**: 1.0.0
 > **Última actualización**: Abril 2026
-> **Autores**: Equipo de Desarrollo PersonRegistry
+> **Autor**: Kevin H. Tovar L.
+> 
