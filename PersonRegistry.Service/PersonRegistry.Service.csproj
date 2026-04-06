@@ -61,16 +61,17 @@
     <Reference Include="System.Xml.Linq" />
   </ItemGroup>
   <ItemGroup>
+    <Content Include="PersonRegistrationService.svc" />
     <Content Include="Web.config" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="Contracts\IPersonRegistrationService.cs" />
+    <Compile Include="Contracts\PersonRegistrationContracts.cs" />
+    <Compile Include="Faults\PersonRegistrationFault.cs" />
+    <Compile Include="PersonRegistrationService.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
-  <ItemGroup>
-    <Folder Include="App_Data\" />
-    <Folder Include="Contracts\" />
-    <Folder Include="Faults\" />
-  </ItemGroup>
+  <ItemGroup />
   <ItemGroup>
     <None Include="Web.Debug.config">
       <DependentUpon>Web.config</DependentUpon>
@@ -83,6 +84,10 @@
     <ProjectReference Include="..\PersonRegistry.Application\PersonRegistry.Application.csproj">
       <Project>{5d82a4d7-dfca-40a8-b351-64b497d5f023}</Project>
       <Name>PersonRegistry.Application</Name>
+    </ProjectReference>
+    <ProjectReference Include="..\PersonRegistry.Domain\PersonRegistry.Domain.csproj">
+      <Project>{39f52e6c-833e-4d48-9051-a7edf5aa66e4}</Project>
+      <Name>PersonRegistry.Domain</Name>
     </ProjectReference>
     <ProjectReference Include="..\PersonRegistry.Infrastructure\PersonRegistry.Infrastructure.csproj">
       <Project>{708a1af7-1f21-4a9b-9272-920f9bc950ad}</Project>
