@@ -1,1131 +1,1121 @@
-# PersonRegistry Service - Documentación Técnica
+# PersonRegistry Service (.NET Framework 4.8 / WCF)
 
 ## Tabla de Contenidos
 
-1. [Descripción General del Proyecto](#1-descripción-general-del-proyecto)
-2. [Arquitectura del Sistema](#2-arquitectura-del-sistema)
-3. [Estructura de la Solución](#3-estructura-de-la-solución)
-4. [Capa de Dominio (PersonRegistry.Domain)](#4-capa-de-dominio-personregistrydomain)
-5. [Capa de Aplicación (PersonRegistry.Application)](#5-capa-de-aplicación-personregistryapplication)
-6. [Capa de Infraestructura (PersonRegistry.Infrastructure)](#6-capa-de-infraestructura-personregistryinfrastructure)
-7. [Capa de Servicio (PersonRegistry.Service)](#7-capa-de-servicio-personregistryservice)
-8. [Capa de Pruebas (PersonRegistry.Tests)](#8-capa-de-pruebas-personregistrytests)
-9. [Modelo de Datos y Esquema de Base de Datos](#9-modelo-de-datos-y-esquema-de-base-de-datos)
-10. [Reglas de Validación](#10-reglas-de-validación)
-11. [Flujo de Registro de Persona](#11-flujo-de-registro-de-persona)
-12. [Configuración y Despliegue](#12-configuración-y-despliegue)
-13. [Dependencias y Paquetes NuGet](#13-dependencias-y-paquetes-nuget)
-14. [Guía de Contribución](#14-guía-de-contribución)
-15. [Glosario](#15-glosario)
+- [Descripcion General](#descripcion-general)
+- [Arquitectura del Sistema](#arquitectura-del-sistema)
+- [Estructura del Proyecto](#estructura-del-proyecto)
+- [Capa de Dominio (PersonRegistry.Domain)](#capa-de-dominio-personregistrydomain)
+  - [Entidades](#entidades)
+  - [Interfaces de Repositorio](#interfaces-de-repositorio)
+- [Capa de Aplicacion (PersonRegistry.Application)](#capa-de-aplicacion-personregistryapplication)
+  - [DTOs (Data Transfer Objects)](#dtos-data-transfer-objects)
+  - [Servicio de Aplicacion](#servicio-de-aplicacion)
+  - [Validadores](#validadores)
+- [Capa de Infraestructura (PersonRegistry.Infrastructure)](#capa-de-infraestructura-personregistryinfrastructure)
+  - [Repositorio SQL](#repositorio-sql)
+- [Capa de Servicio WCF (PersonRegistry.Service)](#capa-de-servicio-wcf-personregistryservice)
+  - [Contrato de Servicio](#contrato-de-servicio)
+  - [Contratos de Datos](#contratos-de-datos)
+  - [Faults (Manejo de Errores SOAP)](#faults-manejo-de-errores-soap)
+  - [Implementacion del Servicio WCF](#implementacion-del-servicio-wcf)
+- [Capa de Pruebas (PersonRegistry.Tests)](#capa-de-pruebas-personregistrytests)
+  - [Pruebas del Validador](#pruebas-del-validador)
+  - [Pruebas del Servicio de Aplicacion](#pruebas-del-servicio-de-aplicacion)
+- [Modelo de Base de Datos](#modelo-de-base-de-datos)
+  - [Esquema de Tablas](#esquema-de-tablas)
+  - [Script de Creacion de Base de Datos](#script-de-creacion-de-base-de-datos)
+- [Reglas de Negocio y Validaciones](#reglas-de-negocio-y-validaciones)
+- [Configuracion y Despliegue](#configuracion-y-despliegue)
+  - [Requisitos Previos](#requisitos-previos)
+  - [Configuracion de la Cadena de Conexion](#configuracion-de-la-cadena-de-conexion)
+  - [Configuracion WCF](#configuracion-wcf)
+  - [Despliegue en IIS](#despliegue-en-iis)
+- [Flujo de Ejecucion](#flujo-de-ejecucion)
+- [Ejemplo de Consumo del Servicio](#ejemplo-de-consumo-del-servicio)
+- [Dependencias del Proyecto](#dependencias-del-proyecto)
+- [Guia de Contribucion](#guia-de-contribucion)
 
 ---
 
-## 1. Descripción General del Proyecto
+## Descripcion General
 
-**Esta Documentacion la generé usando DeepWiki la cual mediante agentes analiza y desgloza muy bien las tecnologias usadas, arquitecturas, flujos de comunicación y demás.**
+**PersonRegistry Service** es un servicio WCF (Windows Communication Foundation) desarrollado sobre .NET Framework 4.8, disenado para el registro y gestion de personas en un sistema centralizado. El servicio expone una operacion SOAP para registrar personas junto con su informacion de contacto asociada (numeros telefonicos, correos electronicos y direcciones fisicas).
 
-**PersonRegistry Service** es un servicio backend desarrollado en **.NET Framework 4.8** que implementa un sistema de registro de personas. El servicio permite registrar personas con su información personal, datos de contacto (números telefónicos, correos electrónicos) y direcciones físicas.
+El sistema implementa una arquitectura en capas (Layered Architecture) siguiendo los principios de Clean Architecture y Domain-Driven Design (DDD), garantizando la separacion de responsabilidades, la testabilidad y la mantenibilidad del codigo.
 
+### Caracteristicas principales
 
-### Propósito
-
-El sistema está diseñado para gestionar el ciclo de vida del registro de personas, garantizando:
-
-- **Integridad de datos**: Validación exhaustiva de todos los campos antes de la persistencia.
-- **Unicidad de registros**: Prevención de registros duplicados basada en el documento de identidad.
-- **Consistencia transaccional**: Operaciones atómicas mediante transacciones SQL para garantizar la coherencia de los datos.
-- **Separación de responsabilidades**: Arquitectura limpia con capas bien definidas.
-
-### Tecnologías Principales
-
-| Componente         | Tecnología                     |
-|--------------------|--------------------------------|
-| Framework          | .NET Framework 4.8             |
-| Lenguaje           | C# 7.x                        |
-| Base de Datos      | SQL Server (ADO.NET)           |
-| Hosting            | IIS / IIS Express (WCF)       |
-| Formato de Solución| SLNX (Visual Studio)           |
-| Pruebas Unitarias  | MSTest 2.2.10                  |
-| Mocking            | Moq 4.20.72                    |
+- Registro de personas con validacion exhaustiva de datos de entrada.
+- Soporte para multiples tipos de contacto: telefono, correo electronico y direccion fisica.
+- Validacion de unicidad de documentos de identidad.
+- Manejo estructurado de errores mediante `FaultException<T>` (SOAP Faults).
+- Persistencia transaccional en SQL Server mediante ADO.NET puro.
+- Cobertura de pruebas unitarias con MSTest y Moq.
 
 ---
 
-## 2. Arquitectura del Sistema
+## Arquitectura del Sistema
 
-El proyecto sigue los principios de **Clean Architecture** (Arquitectura Limpia) con una clara separación en capas concéntricas, donde las dependencias fluyen hacia el interior.
-
-### Diagrama de Capas
+El proyecto sigue una **arquitectura en capas** con dependencias unidireccionales de afuera hacia adentro:
 
 ```
-+----------------------------------------------------------+
-|                  PersonRegistry.Service                   |
-|              (Capa de Presentación / Hosting)             |
-|                  WCF Service + IIS                        |
-+----------------------------------------------------------+
-                          |
-                          v
-+----------------------------------------------------------+
-|               PersonRegistry.Application                  |
-|              (Capa de Aplicación / Lógica)                |
-|         Services, DTOs, Validators                        |
-+----------------------------------------------------------+
-                          |
-                          v
-+----------------------------------------------------------+
-|                 PersonRegistry.Domain                     |
-|                (Capa de Dominio / Core)                   |
-|            Entities, Interfaces (Contracts)               |
-+----------------------------------------------------------+
-                          ^
-                          |
-+----------------------------------------------------------+
-|             PersonRegistry.Infrastructure                 |
-|           (Capa de Infraestructura / Datos)               |
-|        Repositories (ADO.NET + SQL Server)                |
-+----------------------------------------------------------+
+┌─────────────────────────────────────────────────────────────┐
+│                PersonRegistry.Service (WCF)                 │
+│         Capa de Presentacion / Punto de Entrada             │
+│    Contratos SOAP, Mapeo Request/Response, Fault Handling   │
+├─────────────────────────────────────────────────────────────┤
+│              PersonRegistry.Application                     │
+│                Capa de Aplicacion                           │
+│      DTOs, Servicios de Aplicacion, Validadores             │
+├─────────────────────────────────────────────────────────────┤
+│                PersonRegistry.Domain                        │
+│                  Capa de Dominio                            │
+│         Entidades, Interfaces de Repositorio                │
+├─────────────────────────────────────────────────────────────┤
+│             PersonRegistry.Infrastructure                   │
+│              Capa de Infraestructura                        │
+│      Implementacion de Repositorios (SQL Server)            │
+└─────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────┐
+│                PersonRegistry.Tests                         │
+│               Pruebas Unitarias                             │
+│            MSTest + Moq (contra Application)                │
+└─────────────────────────────────────────────────────────────┘
 ```
 
-### Principios Arquitectónicos Aplicados
-
-| Principio                             | Implementación en el Proyecto                                                              |
-|---------------------------------------|--------------------------------------------------------------------------------------------|
-| **Dependency Inversion (DIP)**        | La capa de dominio define la interfaz `IPersonRepository`; la infraestructura la implementa |
-| **Single Responsibility (SRP)**       | Cada clase tiene una única responsabilidad: validación, persistencia, orquestación          |
-| **Separation of Concerns**            | Las capas están claramente separadas: dominio, aplicación, infraestructura, servicio        |
-| **Encapsulation**                     | Las entidades del dominio protegen su estado interno con setters privados                   |
-| **Rich Domain Model**                 | Las entidades de dominio contienen comportamiento (métodos `Add*`)                          |
-| **DTO Pattern**                       | Objetos de transferencia de datos desacoplados del modelo de dominio                        |
-
-### Flujo de Dependencias entre Proyectos
+### Flujo de dependencias entre proyectos
 
 ```
 PersonRegistry.Service
-    |---> PersonRegistry.Application
-    |         |---> PersonRegistry.Domain
-    |---> PersonRegistry.Infrastructure
-              |---> PersonRegistry.Domain
+    ├── PersonRegistry.Application
+    │       └── PersonRegistry.Domain
+    ├── PersonRegistry.Domain
+    └── PersonRegistry.Infrastructure
+            └── PersonRegistry.Domain
 
 PersonRegistry.Tests
-    |---> PersonRegistry.Application
-    |---> PersonRegistry.Domain
+    ├── PersonRegistry.Application
+    └── PersonRegistry.Domain
 ```
 
 ---
 
-## 3. Estructura de la Solución
-
-### Archivo de Solución (`PersonRegistry.slnx`)
-
-```xml
-<Solution>
-  <Project Path="PersonRegistry.Application/PersonRegistry.Application.csproj" />
-  <Project Path="PersonRegistry.Domain/PersonRegistry.Domain.csproj" />
-  <Project Path="PersonRegistry.Infrastructure/PersonRegistry.Infrastructure.csproj" />
-  <Project Path="PersonRegistry.Service/PersonRegistry.Service.csproj" />
-  <Project Path="PersonRegistry.Tests/PersonRegistry.Tests.csproj" />
-</Solution>
-```
-
-### Árbol de Directorios
+## Estructura del Proyecto
 
 ```
-PersonRegistry/
-|-- PersonRegistry.slnx
-|-- .gitignore
-|
-|-- PersonRegistry.Domain/
-|   |-- PersonRegistry.Domain.csproj
-|   |-- Properties/
-|   |   +-- AssemblyInfo.cs
-|   |-- Entities/
-|   |   |-- Person.cs
-|   |   |-- PhoneNumber.cs
-|   |   |-- EmailAddress.cs
-|   |   +-- PhysicalAddress.cs
-|   +-- Interfaces/
-|       +-- IPersonRepository.cs
-|
-|-- PersonRegistry.Application/
-|   |-- PersonRegistry.Application.csproj
-|   |-- Properties/
-|   |   +-- AssemblyInfo.cs
-|   |-- DTOs/
-|   |   |-- PersonRegistrationDto.cs
-|   |   +-- PhysicalAddressDto.cs
-|   |-- Services/
-|   |   +-- PersonService.cs
-|   +-- Validators/
-|       |-- PersonValidator.cs
-|       +-- ValidationResult.cs
-|
-|-- PersonRegistry.Infrastructure/
-|   |-- PersonRegistry.Infrastructure.csproj
-|   |-- Properties/
-|   |   +-- AssemblyInfo.cs
-|   +-- Repositories/
-|       +-- SqlPersonRepository.cs
-|
-|-- PersonRegistry.Service/
-|   |-- PersonRegistry.Service.csproj
-|   |-- Properties/
-|   |   +-- AssemblyInfo.cs
-|   |-- Web.config
-|   |-- Web.Debug.config
-|   +-- Web.Release.config
-|
-+-- PersonRegistry.Tests/
-    |-- PersonRegistry.Tests.csproj
-    |-- Properties/
-    |   +-- AssemblyInfo.cs
-    +-- packages.config
+PersonRegistry.slnx                          # Archivo de solucion (.slnx)
+│
+├── PersonRegistry.Domain/                   # Capa de Dominio
+│   ├── Entities/
+│   │   ├── Person.cs                        # Entidad raiz de agregado
+│   │   ├── EmailAddress.cs                  # Entidad de correo electronico
+│   │   ├── PhoneNumber.cs                   # Entidad de numero telefonico
+│   │   └── PhysicalAddress.cs               # Entidad de direccion fisica
+│   ├── Interfaces/
+│   │   └── IPersonRepository.cs             # Contrato del repositorio
+│   ├── Properties/
+│   │   └── AssemblyInfo.cs
+│   └── PersonRegistry.Domain.csproj
+│
+├── PersonRegistry.Application/              # Capa de Aplicacion
+│   ├── DTOs/
+│   │   ├── PersonRegistrationDto.cs         # DTO de registro de persona
+│   │   └── PhysicalAddressDto.cs            # DTO de direccion fisica
+│   ├── Services/
+│   │   └── PersonService.cs                 # Servicio de aplicacion principal
+│   ├── Validators/
+│   │   ├── PersonValidator.cs               # Validador de reglas de negocio
+│   │   └── ValidationResult.cs              # Resultado de validacion
+│   ├── Properties/
+│   │   └── AssemblyInfo.cs
+│   └── PersonRegistry.Application.csproj
+│
+├── PersonRegistry.Infrastructure/           # Capa de Infraestructura
+│   ├── Repositories/
+│   │   └── SqlPersonRepository.cs           # Implementacion SQL Server
+│   ├── Properties/
+│   │   └── AssemblyInfo.cs
+│   └── PersonRegistry.Infrastructure.csproj
+│
+├── PersonRegistry.Service/                  # Capa de Servicio WCF
+│   ├── Contracts/
+│   │   ├── IPersonRegistrationService.cs    # Contrato del servicio WCF
+│   │   └── PersonRegistrationContracts.cs   # DataContracts (Request/Response)
+│   ├── Faults/
+│   │   └── PersonRegistrationFault.cs       # Fault contract para errores SOAP
+│   ├── PersonRegistrationService.cs         # Implementacion del servicio WCF
+│   ├── PersonRegistrationService.svc        # Archivo de activacion WCF
+│   ├── Web.config                           # Configuracion principal
+│   ├── Web.Debug.config                     # Transformacion para Debug
+│   ├── Web.Release.config                   # Transformacion para Release
+│   ├── Properties/
+│   │   └── AssemblyInfo.cs
+│   └── PersonRegistry.Service.csproj
+│
+├── PersonRegistry.Tests/                    # Pruebas Unitarias
+│   ├── Services/
+│   │   └── PersonServiceTests.cs            # Tests del PersonService
+│   ├── Validators/
+│   │   └── PersonValidatorTests.cs          # Tests del PersonValidator
+│   ├── Properties/
+│   │   └── AssemblyInfo.cs
+│   ├── packages.config                      # Paquetes NuGet para tests
+│   └── PersonRegistry.Tests.csproj
+│
+└── .gitignore
 ```
 
 ---
 
-## 4. Capa de Dominio (PersonRegistry.Domain)
+## Capa de Dominio (PersonRegistry.Domain)
 
-La capa de dominio es el núcleo del sistema. Contiene las entidades del negocio y los contratos (interfaces) que definen las operaciones de persistencia. **No tiene dependencias externas** más allá del framework base de .NET.
+La capa de dominio contiene las entidades de negocio y las interfaces que definen los contratos de persistencia. No tiene dependencias externas a frameworks de terceros; unicamente referencia ensamblados del BCL de .NET Framework.
 
-### 4.1 Entidad: `Person`
+### Entidades
 
-**Namespace**: `PersonRegistry.Domain.Entities`
-**Archivo**: `PersonRegistry.Domain/Entities/Person.cs`
+#### `Person` (Entidad Raiz de Agregado)
 
-La entidad `Person` es el **Aggregate Root** del modelo de dominio. Encapsula la información personal de un individuo y sus colecciones de datos de contacto.
+Representa a una persona registrada en el sistema. Actua como la **raiz del agregado** que encapsula la informacion de contacto asociada.
 
-#### Propiedades
+**Namespace:** `PersonRegistry.Domain.Entities`
 
-| Propiedad          | Tipo                              | Acceso Set   | Descripción                                           |
-|--------------------|-----------------------------------|--------------|-------------------------------------------------------|
-| `PersonId`         | `int`                             | `private set`| Identificador único generado por la base de datos     |
-| `DocumentId`       | `string`                          | `private set`| Documento de identidad (cédula, DNI, pasaporte, etc.) |
-| `FirstNames`       | `string`                          | `private set`| Nombres de la persona                                 |
-| `LastNames`        | `string`                          | `private set`| Apellidos de la persona                               |
-| `DateOfBirth`      | `DateTime`                        | `private set`| Fecha de nacimiento                                   |
-| `CreatedAt`        | `DateTime`                        | `private set`| Fecha y hora de creación del registro (UTC)           |
-| `PhoneNumbers`     | `IReadOnlyList<PhoneNumber>`      | Solo lectura | Colección inmutable de números telefónicos            |
-| `EmailAddresses`   | `IReadOnlyList<EmailAddress>`     | Solo lectura | Colección inmutable de correos electrónicos           |
-| `PhysicalAddresses`| `IReadOnlyList<PhysicalAddress>`  | Solo lectura | Colección inmutable de direcciones físicas            |
+| Propiedad | Tipo | Acceso | Descripcion |
+|---|---|---|---|
+| `PersonId` | `int` | `get; private set` | Identificador unico generado por la base de datos (PK). |
+| `DocumentId` | `string` | `get; private set` | Documento de identidad de la persona (unico en el sistema). |
+| `FirstNames` | `string` | `get; private set` | Nombres de la persona. |
+| `LastNames` | `string` | `get; private set` | Apellidos de la persona. |
+| `DateOfBirth` | `DateTime` | `get; private set` | Fecha de nacimiento. |
+| `CreatedAt` | `DateTime` | `get; private set` | Fecha de creacion del registro (UTC). |
+| `PhoneNumbers` | `IReadOnlyList<PhoneNumber>` | `get` | Coleccion de numeros telefonicos (inmutable externamente). |
+| `EmailAddresses` | `IReadOnlyList<EmailAddress>` | `get` | Coleccion de correos electronicos (inmutable externamente). |
+| `PhysicalAddresses` | `IReadOnlyList<PhysicalAddress>` | `get` | Coleccion de direcciones fisicas (inmutable externamente). |
 
-#### Constructores
+**Constructores:**
+
+| Firma | Uso |
+|---|---|
+| `Person(string documentId, string firstNames, string lastNames, DateTime dateOfBirth)` | Creacion de una nueva persona. Asigna `CreatedAt = DateTime.UtcNow`. |
+| `Person(int personId, string documentId, string firstNames, string lastNames, DateTime dateOfBirth, DateTime createdAt)` | Rehidratacion desde la base de datos (incluye `PersonId` y `CreatedAt`). |
+
+**Metodos:**
+
+| Metodo | Descripcion |
+|---|---|
+| `void AddPhoneNumber(PhoneNumber phoneNumber)` | Agrega un numero telefonico a la coleccion interna. |
+| `void AddEmailAddress(EmailAddress emailAddress)` | Agrega un correo electronico a la coleccion interna. |
+| `void AddPhysicalAddress(PhysicalAddress physicalAddress)` | Agrega una direccion fisica a la coleccion interna. |
+
+**Patrones aplicados:**
+- Encapsulacion fuerte: las listas internas son `List<T>` privadas expuestas como `IReadOnlyList<T>` via `.AsReadOnly()`.
+- Los setters son `private set`, asegurando inmutabilidad desde fuera de la entidad.
+
+---
+
+#### `PhoneNumber`
+
+Representa un numero telefonico asociado a una persona.
+
+**Namespace:** `PersonRegistry.Domain.Entities`
+
+| Propiedad | Tipo | Acceso | Descripcion |
+|---|---|---|---|
+| `PhoneNumberId` | `int` | `get; private set` | Identificador unico (PK). |
+| `PersonId` | `int` | `get; private set` | FK hacia `Person`. |
+| `Number` | `string` | `get; private set` | Numero telefonico. |
+| `CreatedAt` | `DateTime` | `get; private set` | Fecha de creacion (UTC). |
+
+**Constructores:**
+
+| Firma | Uso |
+|---|---|
+| `PhoneNumber(string number)` | Creacion de un nuevo registro. |
+| `PhoneNumber(int phoneNumberId, int personId, string number, DateTime createdAt)` | Rehidratacion desde BD. |
+
+---
+
+#### `EmailAddress`
+
+Representa un correo electronico asociado a una persona.
+
+**Namespace:** `PersonRegistry.Domain.Entities`
+
+| Propiedad | Tipo | Acceso | Descripcion |
+|---|---|---|---|
+| `EmailAddressId` | `int` | `get; private set` | Identificador unico (PK). |
+| `PersonId` | `int` | `get; private set` | FK hacia `Person`. |
+| `Address` | `string` | `get; private set` | Direccion de correo electronico. |
+| `CreatedAt` | `DateTime` | `get; private set` | Fecha de creacion (UTC). |
+
+**Constructores:**
+
+| Firma | Uso |
+|---|---|
+| `EmailAddress(string address)` | Creacion de un nuevo registro. |
+| `EmailAddress(int emailAddressId, int personId, string address, DateTime createdAt)` | Rehidratacion desde BD. |
+
+---
+
+#### `PhysicalAddress`
+
+Representa una direccion fisica asociada a una persona.
+
+**Namespace:** `PersonRegistry.Domain.Entities`
+
+| Propiedad | Tipo | Acceso | Descripcion |
+|---|---|---|---|
+| `PhysicalAddressId` | `int` | `get; private set` | Identificador unico (PK). |
+| `PersonId` | `int` | `get; private set` | FK hacia `Person`. |
+| `AddressLine` | `string` | `get; private set` | Linea principal de la direccion. |
+| `City` | `string` | `get; private set` | Ciudad. |
+| `State` | `string` | `get; private set` | Estado/Departamento/Provincia. |
+| `Country` | `string` | `get; private set` | Pais. |
+| `CreatedAt` | `DateTime` | `get; private set` | Fecha de creacion (UTC). |
+
+**Constructores:**
+
+| Firma | Uso |
+|---|---|
+| `PhysicalAddress(string addressLine, string city, string state, string country)` | Creacion de un nuevo registro. |
+| `PhysicalAddress(int physicalAddressId, int personId, string addressLine, string city, string state, string country, DateTime createdAt)` | Rehidratacion desde BD. |
+
+---
+
+### Interfaces de Repositorio
+
+#### `IPersonRepository`
+
+Define el contrato de persistencia para la entidad `Person`. Es implementada por `SqlPersonRepository` en la capa de infraestructura.
+
+**Namespace:** `PersonRegistry.Domain.Interfaces`
+
+| Metodo | Retorno | Descripcion |
+|---|---|---|
+| `ExistsByDocumentId(string documentId)` | `bool` | Verifica si ya existe una persona con el documento de identidad indicado. |
+| `Register(Person person)` | `void` | Registra una nueva persona junto con toda su informacion de contacto. |
+
+---
+
+## Capa de Aplicacion (PersonRegistry.Application)
+
+La capa de aplicacion orquesta los casos de uso del sistema. Contiene los DTOs de entrada, la logica de validacion y el servicio de aplicacion que coordina el flujo de registro.
+
+**Dependencias del proyecto:** `PersonRegistry.Domain`
+
+### DTOs (Data Transfer Objects)
+
+#### `PersonRegistrationDto`
+
+DTO principal para transportar los datos de registro de una persona desde la capa de servicio hacia la capa de aplicacion.
+
+**Namespace:** `PersonRegistry.Application.DTOs`
+
+| Propiedad | Tipo | Descripcion |
+|---|---|---|
+| `DocumentId` | `string` | Documento de identidad. |
+| `FirstNames` | `string` | Nombres de la persona. |
+| `LastNames` | `string` | Apellidos de la persona. |
+| `DateOfBirth` | `DateTime` | Fecha de nacimiento. |
+| `PhoneNumbers` | `List<string>` | Lista de numeros telefonicos. |
+| `EmailAddresses` | `List<string>` | Lista de correos electronicos. |
+| `PhysicalAddresses` | `List<PhysicalAddressDto>` | Lista de direcciones fisicas. |
+
+El constructor inicializa las listas como colecciones vacias para evitar `NullReferenceException`.
+
+---
+
+#### `PhysicalAddressDto`
+
+DTO para transportar la informacion de una direccion fisica.
+
+**Namespace:** `PersonRegistry.Application.DTOs`
+
+| Propiedad | Tipo | Descripcion |
+|---|---|---|
+| `AddressLine` | `string` | Linea principal de la direccion. |
+| `City` | `string` | Ciudad. |
+| `State` | `string` | Estado/Departamento. |
+| `Country` | `string` | Pais. |
+
+---
+
+### Servicio de Aplicacion
+
+#### `PersonService`
+
+Servicio de aplicacion que orquesta el caso de uso de registro de personas. Coordina la validacion de datos, la verificacion de duplicados y la persistencia.
+
+**Namespace:** `PersonRegistry.Application.Services`
+
+**Dependencias inyectadas (via constructor):**
+- `IPersonRepository _personRepository` - Abstraccion del repositorio de personas.
+- `PersonValidator _validator` - Validador de reglas de negocio.
+
+**Metodos publicos:**
+
+| Metodo | Retorno | Descripcion |
+|---|---|---|
+| `Register(PersonRegistrationDto dto)` | `ValidationResult` | Ejecuta el flujo completo de registro de una persona. |
+
+**Flujo de `Register`:**
+
+1. Ejecuta la validacion del DTO mediante `PersonValidator.Validate(dto)`.
+2. Si la validacion falla (`!IsValid`), retorna inmediatamente el resultado con los errores.
+3. Verifica unicidad del `DocumentId` consultando el repositorio con `ExistsByDocumentId`.
+4. Si el documento ya existe, agrega un error al resultado y lo retorna.
+5. Construye la entidad `Person` a partir del DTO mediante el metodo privado `BuildPerson`.
+6. Invoca `_personRepository.Register(person)` para persistir la entidad.
+7. Retorna el resultado de validacion exitoso.
+
+**Metodos privados:**
+
+| Metodo | Retorno | Descripcion |
+|---|---|---|
+| `BuildPerson(PersonRegistrationDto dto)` | `Person` | Mapea el DTO a la entidad de dominio `Person`, incluyendo sus colecciones de contacto. |
+
+---
+
+### Validadores
+
+#### `PersonValidator`
+
+Clase responsable de aplicar todas las reglas de validacion sobre el DTO de registro. Implementa validaciones de campos requeridos, formatos y restricciones de negocio.
+
+**Namespace:** `PersonRegistry.Application.Validators`
+
+**Constantes:**
+
+| Constante | Valor | Descripcion |
+|---|---|---|
+| `MaxContactItemsPerType` | `2` | Limite maximo de elementos por tipo de contacto. |
+| `LatinAlphabetPattern` | `^[a-zA-ZaeiouAEIOUuUNn\s]+$` | Regex para nombres con caracteres del alfabeto latino (incluye acentos y enie). |
+| `AlphanumericPattern` | `^[a-zA-Z0-9]+$` | Regex para validar documentos alfanumericos. |
+| `EmailPattern` | `^[^@\s]+@[^@\s]+\.[^@\s]+$` | Regex basica para validacion de correo electronico. |
+
+**Metodo publico:**
+
+| Metodo | Retorno | Descripcion |
+|---|---|---|
+| `Validate(PersonRegistrationDto dto)` | `ValidationResult` | Ejecuta todas las validaciones y retorna el resultado acumulado. |
+
+**Metodos privados de validacion:**
+
+| Metodo | Validaciones que realiza |
+|---|---|
+| `ValidateRequiredFields` | - `DocumentId` no puede ser vacio ni nulo. |
+|  | - `FirstNames` no puede ser vacio ni nulo. |
+|  | - `LastNames` no puede ser vacio ni nulo. |
+|  | - `DateOfBirth` no puede ser `default(DateTime)`. |
+|  | - `DateOfBirth` no puede ser una fecha futura. |
+| `ValidateFieldFormats` | - `DocumentId` debe cumplir el patron alfanumerico. |
+|  | - `FirstNames` debe cumplir el patron del alfabeto latino. |
+|  | - `LastNames` debe cumplir el patron del alfabeto latino. |
+| `ValidateContactInfo` | Orquesta las sub-validaciones de contacto. |
+| `ValidatePhoneNumbers` | - Maximo 2 numeros telefonicos. |
+|  | - Ningun numero puede estar vacio. |
+| `ValidateEmailAddresses` | - Maximo 2 correos electronicos. |
+|  | - Ningun correo puede estar vacio. |
+|  | - Cada correo debe tener formato valido. |
+| `ValidatePhysicalAddresses` | - Maximo 2 direcciones fisicas. |
+|  | - La linea de direccion (`AddressLine`) no puede estar vacia. |
+| `ValidateAtLeastOneContactExists` | - Debe existir al menos un correo electronico **o** una direccion fisica. |
+
+---
+
+#### `ValidationResult`
+
+Clase que encapsula el resultado de un proceso de validacion, acumulando errores.
+
+**Namespace:** `PersonRegistry.Application.Validators`
+
+| Propiedad | Tipo | Descripcion |
+|---|---|---|
+| `IsValid` | `bool` | `true` si no hay errores; se evalua como `!_errors.Any()`. |
+| `Errors` | `IReadOnlyList<string>` | Lista de errores de validacion (inmutable externamente). |
+
+| Metodo | Descripcion |
+|---|---|
+| `AddError(string error)` | Agrega un mensaje de error a la lista interna. |
+
+---
+
+## Capa de Infraestructura (PersonRegistry.Infrastructure)
+
+La capa de infraestructura implementa los contratos definidos en la capa de dominio, proporcionando acceso a la base de datos SQL Server mediante ADO.NET puro.
+
+**Dependencias del proyecto:** `PersonRegistry.Domain`
+
+### Repositorio SQL
+
+#### `SqlPersonRepository`
+
+Implementacion concreta de `IPersonRepository` que persiste datos en SQL Server utilizando `System.Data.SqlClient` (ADO.NET).
+
+**Namespace:** `PersonRegistry.Infrastructure.Repositories`
+
+**Cadena de conexion:** Se obtiene desde `ConfigurationManager.ConnectionStrings["PersonRegistryConnection"]` definida en `Web.config`.
+
+**Metodos publicos:**
+
+| Metodo | Descripcion |
+|---|---|
+| `ExistsByDocumentId(string documentId)` | Ejecuta `SELECT COUNT(1) FROM registry.Persons WHERE DocumentId = @DocumentId` con parametros tipados para prevenir SQL Injection. |
+| `Register(Person person)` | Registra la persona y toda su informacion de contacto dentro de una **transaccion explicita**. Si alguna insercion falla, ejecuta `Rollback`. |
+
+**Metodos privados de insercion:**
+
+| Metodo | Tabla destino | Descripcion |
+|---|---|---|
+| `InsertPerson` | `registry.Persons` | Inserta la persona y retorna el `PersonId` generado via `SCOPE_IDENTITY()`. |
+| `InsertPhoneNumbers` | `registry.PhoneNumbers` | Inserta cada numero telefonico asociado al `PersonId`. |
+| `InsertEmailAddresses` | `registry.EmailAddresses` | Inserta cada correo electronico asociado al `PersonId`. |
+| `InsertPhysicalAddresses` | `registry.PhysicalAddresses` | Inserta cada direccion fisica. Campos `City`, `State` y `Country` aceptan `NULL` via `DBNull.Value`. |
+
+**Caracteristicas de seguridad y robustez:**
+- Uso exclusivo de **parametros tipados** (`SqlDbType`) para prevenir SQL Injection.
+- Transacciones explicitas con `BEGIN TRANSACTION` / `COMMIT` / `ROLLBACK` para garantizar atomicidad.
+- Patron `using` para liberacion determinista de conexiones y comandos.
+
+---
+
+## Capa de Servicio WCF (PersonRegistry.Service)
+
+La capa de servicio expone la funcionalidad del sistema como un servicio WCF (SOAP) hospedado en IIS. Es el punto de entrada HTTP del sistema.
+
+**Dependencias del proyecto:** `PersonRegistry.Application`, `PersonRegistry.Domain`, `PersonRegistry.Infrastructure`
+
+### Contrato de Servicio
+
+#### `IPersonRegistrationService`
+
+Define el contrato WCF del servicio. Decorado con los atributos estandar de WCF.
+
+**Namespace:** `PersonRegistry.Service.Contracts`
 
 ```csharp
-// Constructor para creación de nuevas personas
-public Person(string documentId, string firstNames, string lastNames, DateTime dateOfBirth)
-
-// Constructor para rehidratación desde la base de datos
-public Person(int personId, string documentId, string firstNames, string lastNames,
-    DateTime dateOfBirth, DateTime createdAt)
+[ServiceContract]
+public interface IPersonRegistrationService
+{
+    [OperationContract]
+    [FaultContract(typeof(PersonRegistrationFault))]
+    PersonRegistrationResponse RegisterPerson(PersonRegistrationRequest request);
+}
 ```
 
-**Patrón de diseño**: El primer constructor se utiliza para crear nuevas instancias de persona (asigna `CreatedAt = DateTime.UtcNow` automáticamente). El segundo constructor es un **constructor de rehidratación** que permite reconstruir la entidad desde datos persistidos en la base de datos, aceptando todos los campos incluyendo `PersonId` y `CreatedAt`.
-
-#### Métodos de Comportamiento
-
-| Método                                          | Descripción                                                 |
-|-------------------------------------------------|-------------------------------------------------------------|
-| `AddPhoneNumber(PhoneNumber phoneNumber)`        | Agrega un número telefónico a la colección interna          |
-| `AddEmailAddress(EmailAddress emailAddress)`     | Agrega un correo electrónico a la colección interna         |
-| `AddPhysicalAddress(PhysicalAddress address)`    | Agrega una dirección física a la colección interna          |
-
-**Encapsulamiento**: Las colecciones internas (`_phoneNumbers`, `_emailAddresses`, `_physicalAddresses`) son campos privados de tipo `List<T>`. Se exponen al exterior como `IReadOnlyList<T>` mediante `.AsReadOnly()`, impidiendo modificaciones externas directas.
+| Atributo | Descripcion |
+|---|---|
+| `[ServiceContract]` | Marca la interfaz como un contrato de servicio WCF. |
+| `[OperationContract]` | Expone el metodo como una operacion SOAP invocable por clientes. |
+| `[FaultContract(typeof(PersonRegistrationFault))]` | Declara el tipo de fault personalizado para errores estructurados. |
 
 ---
 
-### 4.2 Entidad: `PhoneNumber`
+### Contratos de Datos
 
-**Namespace**: `PersonRegistry.Domain.Entities`
-**Archivo**: `PersonRegistry.Domain/Entities/PhoneNumber.cs`
+#### `PersonRegistrationRequest`
 
-Representa un número telefónico asociado a una persona.
+Contrato de datos SOAP para la solicitud de registro.
 
-#### Propiedades
+**Namespace:** `PersonRegistry.Service.Contracts`
 
-| Propiedad       | Tipo       | Acceso Set   | Descripción                                       |
-|-----------------|------------|--------------|---------------------------------------------------|
-| `PhoneNumberId` | `int`      | `private set`| Identificador único del número telefónico         |
-| `PersonId`      | `int`      | `private set`| Clave foránea hacia la persona propietaria        |
-| `Number`        | `string`   | `private set`| Número telefónico en formato libre                |
-| `CreatedAt`     | `DateTime` | `private set`| Fecha y hora de creación del registro (UTC)       |
+| Propiedad | Tipo | Atributo | Descripcion |
+|---|---|---|---|
+| `DocumentId` | `string` | `[DataMember]` | Documento de identidad. |
+| `FirstNames` | `string` | `[DataMember]` | Nombres. |
+| `LastNames` | `string` | `[DataMember]` | Apellidos. |
+| `DateOfBirth` | `DateTime` | `[DataMember]` | Fecha de nacimiento. |
+| `PhoneNumbers` | `List<string>` | `[DataMember]` | Numeros telefonicos. |
+| `EmailAddresses` | `List<string>` | `[DataMember]` | Correos electronicos. |
+| `PhysicalAddresses` | `List<PhysicalAddressRequest>` | `[DataMember]` | Direcciones fisicas. |
 
-#### Constructores
+#### `PhysicalAddressRequest`
+
+| Propiedad | Tipo | Atributo | Descripcion |
+|---|---|---|---|
+| `AddressLine` | `string` | `[DataMember]` | Linea de direccion. |
+| `City` | `string` | `[DataMember]` | Ciudad. |
+| `State` | `string` | `[DataMember]` | Estado/Departamento. |
+| `Country` | `string` | `[DataMember]` | Pais. |
+
+#### `PersonRegistrationResponse`
+
+| Propiedad | Tipo | Atributo | Descripcion |
+|---|---|---|---|
+| `Success` | `bool` | `[DataMember]` | Indica si la operacion fue exitosa. |
+| `Message` | `string` | `[DataMember]` | Mensaje descriptivo del resultado. |
+
+---
+
+### Faults (Manejo de Errores SOAP)
+
+#### `PersonRegistrationFault`
+
+Contrato de datos para faults SOAP personalizados. Permite transmitir errores de validacion de manera estructurada al cliente.
+
+**Namespace:** `PersonRegistry.Service.Faults`
+
+| Propiedad | Tipo | Descripcion |
+|---|---|---|
+| `Message` | `string` | Mensaje general del error. |
+| `ValidationErrors` | `List<string>` | Lista detallada de errores de validacion. |
+
+---
+
+### Implementacion del Servicio WCF
+
+#### `PersonRegistrationService`
+
+Clase que implementa `IPersonRegistrationService` y actua como el punto de entrada del servicio WCF.
+
+**Namespace:** `PersonRegistry.Service`
+
+**Composicion de dependencias (Constructor):**
 
 ```csharp
-// Constructor para creación de nuevos números
-public PhoneNumber(string number)
+public PersonRegistrationService()
+{
+    _personService = new PersonService(
+        new SqlPersonRepository(),
+        new PersonValidator());
+}
+```
 
-// Constructor para rehidratación desde la base de datos
-public PhoneNumber(int phoneNumberId, int personId, string number, DateTime createdAt)
+> **Nota:** Las dependencias se resuelven manualmente en el constructor (Poor Man's DI). En un escenario de produccion mas avanzado, se recomienda integrar un contenedor de IoC como Unity, Autofac o Ninject con `ServiceHostFactory` personalizado.
+
+**Flujo de `RegisterPerson`:**
+
+1. Verifica que el `request` no sea `null`. Si lo es, lanza `FaultException<PersonRegistrationFault>`.
+2. Mapea el `PersonRegistrationRequest` a `PersonRegistrationDto` mediante `MapRequestToDto`.
+3. Invoca `PersonService.Register(dto)`.
+4. Si el resultado contiene errores de validacion, lanza `FaultException<PersonRegistrationFault>` con la lista de errores.
+5. Si la operacion es exitosa, retorna un `PersonRegistrationResponse` con `Success = true`.
+
+**Archivo `.svc`:**
+
+```xml
+<%@ ServiceHost Language="C#" Debug="true"
+    Service="PersonRegistry.Service.PersonRegistrationService"
+    CodeBehind="PersonRegistrationService.cs" %>
 ```
 
 ---
 
-### 4.3 Entidad: `EmailAddress`
+## Capa de Pruebas (PersonRegistry.Tests)
 
-**Namespace**: `PersonRegistry.Domain.Entities`
-**Archivo**: `PersonRegistry.Domain/Entities/EmailAddress.cs`
+El proyecto de pruebas utiliza **MSTest** como framework de testing y **Moq** para la creacion de mocks. Las pruebas estan organizadas por capa y clase bajo prueba.
 
-Representa una dirección de correo electrónico asociada a una persona.
+**Dependencias de testing (NuGet):**
 
-#### Propiedades
+| Paquete | Version | Proposito |
+|---|---|---|
+| `MSTest.TestFramework` | 2.2.10 | Framework de aserciones y decoradores de test. |
+| `MSTest.TestAdapter` | 2.2.10 | Adaptador para ejecucion de tests en Visual Studio. |
+| `Microsoft.NET.Test.Sdk` | 17.5.0 | SDK base para test runners. |
+| `Moq` | 4.20.72 | Creacion de mocks y stubs. |
+| `Castle.Core` | 5.1.1 | Dependencia runtime de Moq (generacion de proxies dinamicos). |
+| `Microsoft.CodeCoverage` | 17.5.0 | Cobertura de codigo. |
 
-| Propiedad        | Tipo       | Acceso Set   | Descripción                                      |
-|------------------|------------|--------------|--------------------------------------------------|
-| `EmailAddressId` | `int`      | `private set`| Identificador único del correo                  |
-| `PersonId`       | `int`      | `private set`| Clave foránea hacia la persona propietaria       |
-| `Address`        | `string`   | `private set`| Dirección de correo electrónico                  |
-| `CreatedAt`      | `DateTime` | `private set`| Fecha y hora de creación del registro (UTC)      |
+### Pruebas del Validador
 
-#### Constructores
+**Clase:** `PersonValidatorTests`  
+**Ubicacion:** `PersonRegistry.Tests/Validators/PersonValidatorTests.cs`
+
+| Test | Descripcion | Resultado esperado |
+|---|---|---|
+| `Validate_WithValidData_ReturnsValidResult` | Datos completamente validos. | `IsValid = true` |
+| `Validate_WithEmptyDocumentId_ReturnsError` | `DocumentId` vacio. | Error: "El documento de identidad es obligatorio." |
+| `Validate_WithNonAlphanumericDocumentId_ReturnsError` | `DocumentId` con caracteres especiales. | Error: "El documento de identidad solo acepta caracteres alfanumericos." |
+| `Validate_WithNumericFirstNames_ReturnsError` | `FirstNames` con numeros. | Error: "Los nombres solo aceptan letras del alfabeto." |
+| `Validate_WithFutureDateOfBirth_ReturnsError` | Fecha de nacimiento futura. | Error: "La fecha de nacimiento no puede ser una fecha futura." |
+| `Validate_WithMoreThanTwoPhoneNumbers_ReturnsError` | 3 numeros telefonicos. | Error: "No se pueden registrar mas de 2 numeros telefonicos." |
+| `Validate_WithMoreThanTwoEmails_ReturnsError` | 3 correos electronicos. | Error: "No se pueden registrar mas de 2 correos electronicos." |
+| `Validate_WithInvalidEmailFormat_ReturnsError` | Email sin formato valido. | `IsValid = false` |
+| `Validate_WithNoEmailAndNoPhysicalAddress_ReturnsError` | Sin correo ni direccion. | Error: "Debe registrarse al menos un correo electronico o una direccion." |
+| `Validate_WithOnlyPhysicalAddress_ReturnsValidResult` | Solo direccion fisica, sin email. | `IsValid = true` |
+| `Validate_WithLatinAccentedNames_ReturnsValidResult` | Nombres con acentos y enie. | `IsValid = true` |
+
+### Pruebas del Servicio de Aplicacion
+
+**Clase:** `PersonServiceTests`  
+**Ubicacion:** `PersonRegistry.Tests/Services/PersonServiceTests.cs`
+
+| Test | Descripcion | Resultado esperado |
+|---|---|---|
+| `Register_WithValidData_CallsRepositoryRegister` | Datos validos, documento no existente. | `IsValid = true`, `Register` invocado 1 vez. |
+| `Register_WithDuplicateDocumentId_ReturnsError` | Documento ya registrado. | Error de duplicado, `Register` nunca invocado. |
+| `Register_WithInvalidData_DoesNotCallRepository` | `DocumentId` vacio. | Validacion falla, repositorio no consultado. |
+| `Register_WithValidData_DoesNotCallRegisterWhenDocumentExists` | Documento ya existe. | `Register` nunca invocado. |
+| `Register_WithMultipleValidationErrors_ReturnsAllErrors` | Multiples campos vacios/invalidos. | Multiples errores acumulados (`Errors.Count > 1`). |
+
+**Patron de pruebas:** Arrange-Act-Assert (AAA) con `[TestInitialize]` para configuracion comun.
+
+**Datos de prueba:**
 
 ```csharp
-// Constructor para creación de nuevos correos
-public EmailAddress(string address)
-
-// Constructor para rehidratación desde la base de datos
-public EmailAddress(int emailAddressId, int personId, string address, DateTime createdAt)
+// Objeto valido usado como base en todos los tests
+new PersonRegistrationDto
+{
+    DocumentId = "CC12345678",
+    FirstNames = "Carlos Andres",
+    LastNames = "Rodriguez Pena",
+    DateOfBirth = new DateTime(1990, 5, 15),
+    PhoneNumbers = new List<string> { "3001234567" },
+    EmailAddresses = new List<string> { "carlos@email.com" },
+    PhysicalAddresses = new List<PhysicalAddressDto>()
+};
 ```
 
 ---
 
-### 4.4 Entidad: `PhysicalAddress`
+## Modelo de Base de Datos
 
-**Namespace**: `PersonRegistry.Domain.Entities`
-**Archivo**: `PersonRegistry.Domain/Entities/PhysicalAddress.cs`
+### Esquema de Tablas
 
-Representa una dirección física (domicilio) asociada a una persona.
-
-#### Propiedades
-
-| Propiedad           | Tipo       | Acceso Set   | Descripción                                        |
-|---------------------|------------|--------------|----------------------------------------------------|
-| `PhysicalAddressId` | `int`      | `private set`| Identificador único de la dirección                |
-| `PersonId`          | `int`      | `private set`| Clave foránea hacia la persona propietaria         |
-| `AddressLine`       | `string`   | `private set`| Línea de dirección principal (calle, número, etc.) |
-| `City`              | `string`   | `private set`| Ciudad                                             |
-| `State`             | `string`   | `private set`| Estado o provincia                                 |
-| `Country`           | `string`   | `private set`| País                                               |
-| `CreatedAt`         | `DateTime` | `private set`| Fecha y hora de creación del registro (UTC)        |
-
-#### Constructores
-
-```csharp
-// Constructor para creación de nuevas direcciones
-public PhysicalAddress(string addressLine, string city, string state, string country)
-
-// Constructor para rehidratación desde la base de datos
-public PhysicalAddress(int physicalAddressId, int personId, string addressLine,
-    string city, string state, string country, DateTime createdAt)
-```
-
----
-
-### 4.5 Interfaz: `IPersonRepository`
-
-**Namespace**: `PersonRegistry.Domain.Interfaces`
-**Archivo**: `PersonRegistry.Domain/Interfaces/IPersonRepository.cs`
-
-Define el contrato de persistencia para la entidad `Person`. Siguiendo el principio de **Dependency Inversion**, la interfaz reside en la capa de dominio, mientras que la implementación concreta reside en la capa de infraestructura.
-
-#### Métodos del Contrato
-
-| Método                                       | Retorno | Descripción                                                        |
-|----------------------------------------------|---------|--------------------------------------------------------------------|
-| `ExistsByDocumentId(string documentId)`      | `bool`  | Verifica si existe una persona con el documento de identidad dado   |
-| `Register(Person person)`                    | `void`  | Persiste una nueva persona con todos sus datos de contacto asociados|
-
----
-
-## 5. Capa de Aplicación (PersonRegistry.Application)
-
-La capa de aplicación contiene la lógica de negocio orquestada, los objetos de transferencia de datos (DTOs), y las reglas de validación. Depende exclusivamente de la capa de dominio.
-
-### 5.1 Servicio: `PersonService`
-
-**Namespace**: `PersonRegistry.Application.Services`
-**Archivo**: `PersonRegistry.Application/Services/PersonService.cs`
-
-Es el servicio principal de la aplicación que orquesta el flujo de registro de personas. Actúa como intermediario entre la capa de presentación y el dominio/infraestructura.
-
-#### Dependencias (Inyectadas por Constructor)
-
-| Dependencia             | Tipo               | Descripción                                              |
-|-------------------------|--------------------|----------------------------------------------------------|
-| `_personRepository`     | `IPersonRepository`| Repositorio para operaciones de persistencia             |
-| `_validator`            | `PersonValidator`  | Validador de datos de registro de personas               |
-
-#### Constructor
-
-```csharp
-public PersonService(IPersonRepository personRepository, PersonValidator validator)
-```
-
-#### Método: `Register(PersonRegistrationDto dto)`
-
-**Retorno**: `ValidationResult`
-
-Orquesta el flujo completo de registro de una persona:
-
-1. **Validación de datos de entrada**: Ejecuta `_validator.Validate(dto)` para verificar la integridad y formato de los datos.
-2. **Verificación de duplicados**: Consulta `_personRepository.ExistsByDocumentId(dto.DocumentId)` para prevenir registros duplicados.
-3. **Construcción de la entidad**: Invoca el método privado `BuildPerson(dto)` para transformar el DTO en una entidad de dominio.
-4. **Persistencia**: Llama a `_personRepository.Register(person)` para almacenar los datos.
-
-**Flujo de decisión**:
+Todas las tablas residen bajo el esquema `registry` en una base de datos SQL Server llamada `PersonRegistry`.
 
 ```
-Register(dto)
-    |
-    v
-[Validar datos] ---(errores)---> Retornar ValidationResult con errores
-    |
-    (válido)
-    v
-[Existe DocumentId?] ---(sí)---> Agregar error de duplicado y retornar
-    |
-    (no)
-    v
-[Construir entidad Person]
-    |
-    v
-[Persistir en repositorio]
-    |
-    v
-[Retornar ValidationResult exitoso]
+┌──────────────────────────────┐
+│       registry.Persons       │
+├──────────────────────────────┤
+│ PersonId (PK, IDENTITY)      │
+│ DocumentId (NVARCHAR(50))    │  UNIQUE
+│ FirstNames (NVARCHAR(150))   │
+│ LastNames (NVARCHAR(150))    │
+│ DateOfBirth (DATE)           │
+│ CreatedAt (DATETIME, DEFAULT)│
+└──────────┬───────────────────┘
+           │ 1
+           │
+     ┌─────┼──────────────────┐
+     │     │                  │
+     ▼ N   ▼ N               ▼ N
+┌──────────────┐ ┌────────────────┐ ┌─────────────────────┐
+│ registry.    │ │ registry.      │ │ registry.           │
+│ PhoneNumbers │ │ EmailAddresses │ │ PhysicalAddresses   │
+├──────────────┤ ├────────────────┤ ├─────────────────────┤
+│ PhoneNumberId│ │ EmailAddressId │ │ PhysicalAddressId   │
+│ (PK,IDENTITY)│ │ (PK,IDENTITY) │ │ (PK,IDENTITY)       │
+│ PersonId(FK) │ │ PersonId (FK)  │ │ PersonId (FK)       │
+│ Number       │ │ Address        │ │ AddressLine         │
+│ (NVARCHAR 20)│ │ (NVARCHAR 255) │ │ (NVARCHAR 500)      │
+│ CreatedAt    │ │ CreatedAt      │ │ City (NVARCHAR 100) │
+│ (DATETIME)   │ │ (DATETIME)     │ │ State (NVARCHAR 100)│
+└──────────────┘ └────────────────┘ │ Country(NVARCHAR100)│
+                                    │ CreatedAt(DATETIME) │
+                                    └─────────────────────┘
 ```
 
-#### Método Privado: `BuildPerson(PersonRegistrationDto dto)`
-
-**Retorno**: `Person`
-
-Transforma un DTO de registro en una entidad de dominio `Person`, incluyendo:
-
-- Creación de la instancia `Person` con datos personales básicos.
-- Iteración y adición de cada `PhoneNumber` desde la lista de números del DTO.
-- Iteración y adición de cada `EmailAddress` desde la lista de correos del DTO.
-- Iteración y adición de cada `PhysicalAddress` desde la lista de direcciones del DTO.
-
----
-
-### 5.2 DTO: `PersonRegistrationDto`
-
-**Namespace**: `PersonRegistry.Application.DTOs`
-**Archivo**: `PersonRegistry.Application/DTOs/PersonRegistrationDto.cs`
-
-Objeto de transferencia de datos utilizado para recibir la información de registro desde la capa de presentación. Desacopla el modelo de dominio de los datos de entrada del cliente.
-
-#### Propiedades
-
-| Propiedad          | Tipo                         | Descripción                                           |
-|--------------------|------------------------------|-------------------------------------------------------|
-| `DocumentId`       | `string`                     | Documento de identidad                                |
-| `FirstNames`       | `string`                     | Nombres de la persona                                 |
-| `LastNames`        | `string`                     | Apellidos de la persona                               |
-| `DateOfBirth`      | `DateTime`                   | Fecha de nacimiento                                   |
-| `PhoneNumbers`     | `List<string>`               | Lista de números telefónicos (máximo 2)               |
-| `EmailAddresses`   | `List<string>`               | Lista de correos electrónicos (máximo 2)              |
-| `PhysicalAddresses`| `List<PhysicalAddressDto>`   | Lista de direcciones físicas (máximo 2)               |
-
-**Nota**: El constructor inicializa las listas como colecciones vacías para evitar `NullReferenceException`.
-
----
-
-### 5.3 DTO: `PhysicalAddressDto`
-
-**Namespace**: `PersonRegistry.Application.DTOs`
-**Archivo**: `PersonRegistry.Application/DTOs/PhysicalAddressDto.cs`
-
-Objeto de transferencia para los datos de dirección física.
-
-#### Propiedades
-
-| Propiedad    | Tipo     | Descripción                                         |
-|--------------|----------|-----------------------------------------------------|
-| `AddressLine`| `string` | Línea de dirección principal (calle, número, etc.)  |
-| `City`       | `string` | Ciudad                                              |
-| `State`      | `string` | Estado o provincia                                  |
-| `Country`    | `string` | País                                                |
-
----
-
-### 5.4 Validador: `PersonValidator`
-
-**Namespace**: `PersonRegistry.Application.Validators`
-**Archivo**: `PersonRegistry.Application/Validators/PersonValidator.cs`
-
-Componente responsable de aplicar todas las reglas de validación sobre los datos de registro de una persona. Implementa un enfoque de **validación acumulativa**: no detiene la validación al encontrar el primer error, sino que recopila todos los errores encontrados.
-
-#### Constantes de Configuración
-
-| Constante                 | Valor                                          | Descripción                                     |
-|---------------------------|-------------------------------------------------|-------------------------------------------------|
-| `MaxContactItemsPerType`  | `2`                                             | Cantidad máxima permitida por tipo de contacto  |
-| `LatinAlphabetPattern`    | `^[a-zA-ZáéíóúÁÉÍÓÚüÜñÑ\s]+$`                 | Regex para caracteres del alfabeto latino       |
-| `AlphanumericPattern`     | `^[a-zA-Z0-9]+$`                                | Regex para caracteres alfanuméricos             |
-| `EmailPattern`            | `^[^@\s]+@[^@\s]+\.[^@\s]+$`                   | Regex básica para validación de email           |
-
-#### Método Principal: `Validate(PersonRegistrationDto dto)`
-
-**Retorno**: `ValidationResult`
-
-Ejecuta tres fases de validación en secuencia:
-
-1. `ValidateRequiredFields(dto, result)` - Campos obligatorios
-2. `ValidateFieldFormats(dto, result)` - Formatos de campos
-3. `ValidateContactInfo(dto, result)` - Información de contacto
-
-#### Detalle de Validaciones
-
-Consulte la sección [10. Reglas de Validación](#10-reglas-de-validación) para el detalle completo de todas las reglas aplicadas.
-
----
-
-### 5.5 Clase: `ValidationResult`
-
-**Namespace**: `PersonRegistry.Application.Validators`
-**Archivo**: `PersonRegistry.Application/Validators/ValidationResult.cs`
-
-Encapsula el resultado de un proceso de validación, conteniendo la lista de errores encontrados y un indicador de validez.
-
-#### Propiedades
-
-| Propiedad | Tipo                   | Descripción                                          |
-|-----------|------------------------|------------------------------------------------------|
-| `IsValid` | `bool`                 | `true` si no hay errores en la lista (evaluación LINQ)|
-| `Errors`  | `IReadOnlyList<string>`| Lista inmutable de mensajes de error                  |
-
-#### Métodos
-
-| Método                      | Descripción                                         |
-|-----------------------------|-----------------------------------------------------|
-| `AddError(string error)`    | Agrega un mensaje de error a la lista interna       |
-
-**Implementación interna**: Utiliza un `List<string>` privado (`_errors`) expuesto como `IReadOnlyList<string>` mediante `.AsReadOnly()`.
-
----
-
-## 6. Capa de Infraestructura (PersonRegistry.Infrastructure)
-
-La capa de infraestructura contiene las implementaciones concretas de los contratos definidos en el dominio. En este caso, implementa el acceso a datos mediante **ADO.NET puro** contra SQL Server.
-
-### 6.1 Repositorio: `SqlPersonRepository`
-
-**Namespace**: `PersonRegistry.Infrastructure.Repositories`
-**Archivo**: `PersonRegistry.Infrastructure/Repositories/SqlPersonRepository.cs`
-
-Implementación concreta de `IPersonRepository` que utiliza ADO.NET con consultas SQL parametrizadas para interactuar con SQL Server.
-
-#### Cadena de Conexión
-
-La cadena de conexión se obtiene desde el archivo de configuración (`Web.config`) mediante `ConfigurationManager`:
-
-```csharp
-_connectionString = ConfigurationManager.ConnectionStrings["PersonRegistryConnection"].ConnectionString;
-```
-
-**Valor por defecto** (en `Web.config`):
-```
-Data Source=localhost;Initial Catalog=PersonRegistry;Integrated Security=True;
-```
-
-#### Método: `ExistsByDocumentId(string documentId)`
-
-**Retorno**: `bool`
-
-Verifica la existencia de una persona por su documento de identidad.
-
-**Query SQL**:
-```sql
-SELECT COUNT(1) FROM registry.Persons WHERE DocumentId = @DocumentId
-```
-
-**Parámetros**:
-
-| Parámetro      | Tipo SQL           | Tamaño | Valor               |
-|----------------|--------------------|--------|----------------------|
-| `@DocumentId`  | `NVarChar`         | 50     | `documentId`         |
-
-**Comportamiento**: Retorna `true` si el conteo es mayor a 0.
-
----
-
-#### Método: `Register(Person person)`
-
-**Retorno**: `void`
-
-Registra una persona completa (datos personales + contactos) dentro de una **transacción SQL** para garantizar atomicidad. Si ocurre cualquier excepción, la transacción se revierte completamente.
-
-**Flujo transaccional**:
-
-```
-[Abrir conexión]
-    |
-    v
-[Iniciar transacción]
-    |
-    v
-[INSERT Persona] --> Obtener PersonId (SCOPE_IDENTITY)
-    |
-    v
-[INSERT Teléfonos] (0..N registros)
-    |
-    v
-[INSERT Emails] (0..N registros)
-    |
-    v
-[INSERT Direcciones] (0..N registros)
-    |
-    v
-[COMMIT transacción]
-```
-
-**En caso de error**:
-```
-[CATCH excepción]
-    |
-    v
-[ROLLBACK transacción]
-    |
-    v
-[Re-throw excepción]
-```
-
----
-
-#### Método Privado: `InsertPerson(Person, SqlConnection, SqlTransaction)`
-
-**Retorno**: `int` (PersonId generado)
-
-**Query SQL**:
-```sql
-INSERT INTO registry.Persons (DocumentId, FirstNames, LastNames, DateOfBirth)
-VALUES (@DocumentId, @FirstNames, @LastNames, @DateOfBirth);
-SELECT SCOPE_IDENTITY();
-```
-
-**Parámetros**:
-
-| Parámetro      | Tipo SQL     | Tamaño | Origen                |
-|----------------|--------------|--------|-----------------------|
-| `@DocumentId`  | `NVarChar`   | 50     | `person.DocumentId`   |
-| `@FirstNames`  | `NVarChar`   | 150    | `person.FirstNames`   |
-| `@LastNames`   | `NVarChar`   | 150    | `person.LastNames`    |
-| `@DateOfBirth` | `Date`       | -      | `person.DateOfBirth`  |
-
----
-
-#### Método Privado: `InsertPhoneNumbers(Person, int, SqlConnection, SqlTransaction)`
-
-**Query SQL**:
-```sql
-INSERT INTO registry.PhoneNumbers (PersonId, Number)
-VALUES (@PersonId, @Number)
-```
-
-**Parámetros**:
-
-| Parámetro   | Tipo SQL    | Tamaño | Origen          |
-|-------------|-------------|--------|-----------------|
-| `@PersonId` | `Int`       | -      | `personId`      |
-| `@Number`   | `NVarChar`  | 20     | `phone.Number`  |
-
----
-
-#### Método Privado: `InsertEmailAddresses(Person, int, SqlConnection, SqlTransaction)`
-
-**Query SQL**:
-```sql
-INSERT INTO registry.EmailAddresses (PersonId, Address)
-VALUES (@PersonId, @Address)
-```
-
-**Parámetros**:
-
-| Parámetro   | Tipo SQL    | Tamaño | Origen          |
-|-------------|-------------|--------|-----------------|
-| `@PersonId` | `Int`       | -      | `personId`      |
-| `@Address`  | `NVarChar`  | 255    | `email.Address` |
-
----
-
-#### Método Privado: `InsertPhysicalAddresses(Person, int, SqlConnection, SqlTransaction)`
-
-**Query SQL**:
-```sql
-INSERT INTO registry.PhysicalAddresses (PersonId, AddressLine, City, State, Country)
-VALUES (@PersonId, @AddressLine, @City, @State, @Country)
-```
-
-**Parámetros**:
-
-| Parámetro      | Tipo SQL    | Tamaño | Nullable | Origen               |
-|----------------|-------------|--------|----------|----------------------|
-| `@PersonId`    | `Int`       | -      | No       | `personId`           |
-| `@AddressLine` | `NVarChar`  | 500    | No       | `address.AddressLine`|
-| `@City`        | `NVarChar`  | 100    | Sí       | `address.City`       |
-| `@State`       | `NVarChar`  | 100    | Sí       | `address.State`      |
-| `@Country`     | `NVarChar`  | 100    | Sí       | `address.Country`    |
-
-**Nota**: Los campos `City`, `State` y `Country` admiten valores nulos. Se utiliza la expresión `(object)value ?? DBNull.Value` para manejar la conversión a `DBNull` cuando el valor es `null`.
-
----
-
-## 7. Capa de Servicio (PersonRegistry.Service)
-
-La capa de servicio actúa como punto de entrada de la aplicación. Es un proyecto **WCF (Windows Communication Foundation)** hospedado en **IIS/IIS Express**.
-
-### 7.1 Configuración del Proyecto
-
-- **Tipo de proyecto**: ASP.NET Web Application (WCF Service)
-- **Target Framework**: .NET Framework 4.8
-- **Puerto de desarrollo**: 51683
-- **URL de desarrollo**: `http://localhost:51683/`
-- **WCF Configuration Validation**: Habilitada
-
-### 7.2 Dependencias de Proyecto
-
-| Proyecto Referenciado                    | Propósito                                    |
-|------------------------------------------|----------------------------------------------|
-| `PersonRegistry.Application`             | Acceso a servicios de aplicación y DTOs       |
-| `PersonRegistry.Infrastructure`          | Acceso a implementaciones de repositorios     |
-
-### 7.3 Carpetas Reservadas
-
-| Carpeta      | Propósito                                                     |
-|--------------|---------------------------------------------------------------|
-| `App_Data/`  | Almacenamiento de datos locales de la aplicación ASP.NET      |
-| `Contracts/` | Contratos WCF (interfaces de servicio)                        |
-| `Faults/`    | Clases de fault contracts para manejo de errores WCF          |
-
-### 7.4 Configuración WCF (`Web.config`)
-
-#### Comportamientos de Servicio
-
-```xml
-<serviceBehaviors>
-  <behavior>
-    <serviceMetadata httpGetEnabled="true" httpsGetEnabled="true"/>
-    <serviceDebug includeExceptionDetailInFaults="false"/>
-  </behavior>
-</serviceBehaviors>
-```
-
-| Configuración                         | Valor    | Descripción                                          |
-|---------------------------------------|----------|------------------------------------------------------|
-| `serviceMetadata httpGetEnabled`      | `true`   | Habilita publicación de metadatos WSDL vía HTTP      |
-| `serviceMetadata httpsGetEnabled`     | `true`   | Habilita publicación de metadatos WSDL vía HTTPS     |
-| `serviceDebug includeExceptionDetail` | `false`  | Oculta detalles de excepción en producción           |
-
-#### Protocolo de Enlace
-
-```xml
-<protocolMapping>
-  <add binding="basicHttpsBinding" scheme="https" />
-</protocolMapping>
-```
-
-Se configura `basicHttpsBinding` como binding predeterminado para el esquema HTTPS.
-
-#### Compatibilidad ASP.NET
-
-```xml
-<serviceHostingEnvironment aspNetCompatibilityEnabled="true" multipleSiteBindingsEnabled="true" />
-```
-
-- **aspNetCompatibilityEnabled**: Permite que los servicios WCF accedan al pipeline de ASP.NET.
-- **multipleSiteBindingsEnabled**: Permite múltiples bindings de sitio en IIS.
-
-#### Cadena de Conexión
-
-```xml
-<connectionStrings>
-  <add name="PersonRegistryConnection"
-       connectionString="Data Source=localhost;Initial Catalog=PersonRegistry;Integrated Security=True;"
-       providerName="System.Data.SqlClient" />
-</connectionStrings>
-```
-
-| Parámetro              | Valor                    | Descripción                            |
-|------------------------|--------------------------|----------------------------------------|
-| `Data Source`          | `localhost`              | Servidor SQL Server                    |
-| `Initial Catalog`     | `PersonRegistry`         | Nombre de la base de datos             |
-| `Integrated Security` | `True`                   | Autenticación Windows integrada        |
-| `Provider`            | `System.Data.SqlClient`  | Proveedor de datos ADO.NET             |
-
-### 7.5 Transformaciones de Configuración
-
-#### `Web.Debug.config`
-
-No aplica transformaciones específicas. Configuración de desarrollo base utilizada tal cual.
-
-#### `Web.Release.config`
-
-```xml
-<compilation xdt:Transform="RemoveAttributes(debug)" />
-```
-
-Elimina el atributo `debug="true"` de la compilación en el ambiente de producción, optimizando el rendimiento.
-
----
-
-## 8. Capa de Pruebas (PersonRegistry.Tests)
-
-El proyecto de pruebas unitarias está configurado con **MSTest** como framework de testing y **Moq** como librería de mocking.
-
-### 8.1 Configuración del Proyecto
-
-- **Framework de pruebas**: MSTest 2.2.10
-- **Target Framework**: .NET Framework 4.8
-- **Tipo de proyecto**: Unit Test Project
-
-### 8.2 Dependencias de Pruebas
-
-| Paquete NuGet                              | Versión | Propósito                                    |
-|--------------------------------------------|---------|----------------------------------------------|
-| `MSTest.TestAdapter`                       | 2.2.10  | Adaptador para descubrimiento y ejecución    |
-| `MSTest.TestFramework`                     | 2.2.10  | Framework de aserciones y atributos de test   |
-| `Moq`                                     | 4.20.72 | Creación de mocks para interfaces             |
-| `Castle.Core`                              | 5.1.1   | Dependencia de Moq (proxy dinámico)           |
-| `System.Runtime.CompilerServices.Unsafe`   | 4.5.3   | Dependencia transitiva                        |
-| `System.Threading.Tasks.Extensions`        | 4.5.4   | Dependencia transitiva                        |
-
-### 8.3 Referencias de Proyecto
-
-| Proyecto Referenciado                    | Propósito                                    |
-|------------------------------------------|----------------------------------------------|
-| `PersonRegistry.Application`             | Acceso a servicios y validadores para testing |
-| `PersonRegistry.Domain`                  | Acceso a entidades e interfaces del dominio   |
-
-### 8.4 Carpetas de Pruebas Planificadas
-
-| Carpeta       | Propósito                                               |
-|---------------|----------------------------------------------------------|
-| `Services/`   | Pruebas unitarias para `PersonService`                   |
-| `Validators/` | Pruebas unitarias para `PersonValidator`                 |
-
----
-
-## 9. Modelo de Datos y Esquema de Base de Datos
-
-### 9.1 Diagrama Entidad-Relación
-
-
-<img width="1041" height="823" alt="image" src="https://github.com/user-attachments/assets/2e2eb575-6f50-4613-9882-0967a3917943" />
-
-
-
-### 9.2 Esquema SQL Inferido
-
-Basado en las queries del repositorio, el esquema SQL esperado es:
+### Script de Creacion de Base de Datos
 
 ```sql
--- Esquema: registry
+-- Crear la base de datos
+CREATE DATABASE PersonRegistry;
+GO
+
+USE PersonRegistry;
+GO
+
+-- Crear el esquema
 CREATE SCHEMA registry;
 GO
 
--- Tabla: Persons
+-- Tabla de Personas
 CREATE TABLE registry.Persons (
-    PersonId     INT            IDENTITY(1,1) PRIMARY KEY,
-    DocumentId   NVARCHAR(50)   NOT NULL UNIQUE,
-    FirstNames   NVARCHAR(150)  NOT NULL,
-    LastNames    NVARCHAR(150)  NOT NULL,
-    DateOfBirth  DATE           NOT NULL,
-    CreatedAt    DATETIME2      NOT NULL DEFAULT GETUTCDATE()
+    PersonId      INT IDENTITY(1,1) PRIMARY KEY,
+    DocumentId    NVARCHAR(50)  NOT NULL UNIQUE,
+    FirstNames    NVARCHAR(150) NOT NULL,
+    LastNames     NVARCHAR(150) NOT NULL,
+    DateOfBirth   DATE          NOT NULL,
+    CreatedAt     DATETIME      NOT NULL DEFAULT GETUTCDATE()
 );
+GO
 
--- Tabla: PhoneNumbers
+-- Tabla de Numeros Telefonicos
 CREATE TABLE registry.PhoneNumbers (
-    PhoneNumberId INT            IDENTITY(1,1) PRIMARY KEY,
-    PersonId      INT            NOT NULL,
-    Number        NVARCHAR(20)   NOT NULL,
-    CreatedAt     DATETIME2      NOT NULL DEFAULT GETUTCDATE(),
+    PhoneNumberId INT IDENTITY(1,1) PRIMARY KEY,
+    PersonId      INT           NOT NULL,
+    Number        NVARCHAR(20)  NOT NULL,
+    CreatedAt     DATETIME      NOT NULL DEFAULT GETUTCDATE(),
     CONSTRAINT FK_PhoneNumbers_Persons
         FOREIGN KEY (PersonId) REFERENCES registry.Persons(PersonId)
+        ON DELETE CASCADE
 );
+GO
 
--- Tabla: EmailAddresses
+-- Tabla de Correos Electronicos
 CREATE TABLE registry.EmailAddresses (
-    EmailAddressId INT            IDENTITY(1,1) PRIMARY KEY,
+    EmailAddressId INT IDENTITY(1,1) PRIMARY KEY,
     PersonId       INT            NOT NULL,
     Address        NVARCHAR(255)  NOT NULL,
-    CreatedAt      DATETIME2      NOT NULL DEFAULT GETUTCDATE(),
+    CreatedAt      DATETIME       NOT NULL DEFAULT GETUTCDATE(),
     CONSTRAINT FK_EmailAddresses_Persons
         FOREIGN KEY (PersonId) REFERENCES registry.Persons(PersonId)
+        ON DELETE CASCADE
 );
+GO
 
--- Tabla: PhysicalAddresses
+-- Tabla de Direcciones Fisicas
 CREATE TABLE registry.PhysicalAddresses (
-    PhysicalAddressId INT            IDENTITY(1,1) PRIMARY KEY,
+    PhysicalAddressId INT IDENTITY(1,1) PRIMARY KEY,
     PersonId          INT            NOT NULL,
     AddressLine       NVARCHAR(500)  NOT NULL,
     City              NVARCHAR(100)  NULL,
     State             NVARCHAR(100)  NULL,
     Country           NVARCHAR(100)  NULL,
-    CreatedAt         DATETIME2      NOT NULL DEFAULT GETUTCDATE(),
+    CreatedAt         DATETIME       NOT NULL DEFAULT GETUTCDATE(),
     CONSTRAINT FK_PhysicalAddresses_Persons
         FOREIGN KEY (PersonId) REFERENCES registry.Persons(PersonId)
+        ON DELETE CASCADE
 );
+GO
+
+-- Indices recomendados
+CREATE INDEX IX_PhoneNumbers_PersonId ON registry.PhoneNumbers(PersonId);
+CREATE INDEX IX_EmailAddresses_PersonId ON registry.EmailAddresses(PersonId);
+CREATE INDEX IX_PhysicalAddresses_PersonId ON registry.PhysicalAddresses(PersonId);
+GO
 ```
-
-### 9.3 Relaciones
-
-| Relación                            | Tipo       | Cardinalidad | Descripción                              |
-|-------------------------------------|------------|--------------|------------------------------------------|
-| `Persons` -> `PhoneNumbers`        | Uno a Muchos| 1:0..N       | Una persona puede tener 0 o más teléfonos|
-| `Persons` -> `EmailAddresses`      | Uno a Muchos| 1:0..N       | Una persona puede tener 0 o más correos  |
-| `Persons` -> `PhysicalAddresses`   | Uno a Muchos| 1:0..N       | Una persona puede tener 0 o más direcciones|
-
-### 9.4 Esquema de Base de Datos
-
-Todas las tablas residen bajo el esquema SQL `registry`, proporcionando una agrupación lógica y separación de otros objetos de la base de datos.
 
 ---
 
-## 10. Reglas de Validación
+## Reglas de Negocio y Validaciones
 
-El sistema implementa un conjunto exhaustivo de reglas de validación organizadas en tres categorías.
+A continuacion se resumen todas las reglas de negocio implementadas en el sistema:
 
-### 10.1 Campos Obligatorios
+### Campos obligatorios
 
-| Campo          | Regla                                                       | Mensaje de Error                                            |
-|----------------|-------------------------------------------------------------|-------------------------------------------------------------|
-| `DocumentId`   | No puede ser nulo, vacío o solo espacios en blanco          | "El documento de identidad es obligatorio."                 |
-| `FirstNames`   | No puede ser nulo, vacío o solo espacios en blanco          | "Los nombres son obligatorios."                             |
-| `LastNames`    | No puede ser nulo, vacío o solo espacios en blanco          | "Los apellidos son obligatorios."                           |
-| `DateOfBirth`  | No puede ser el valor por defecto de `DateTime`             | "La fecha de nacimiento es obligatoria."                    |
-| `DateOfBirth`  | No puede ser una fecha futura (>= `DateTime.UtcNow.Date`)  | "La fecha de nacimiento no puede ser una fecha futura."     |
+| Campo | Regla | Mensaje de error |
+|---|---|---|
+| `DocumentId` | No puede ser vacio ni nulo. | "El documento de identidad es obligatorio." |
+| `FirstNames` | No puede ser vacio ni nulo. | "Los nombres son obligatorios." |
+| `LastNames` | No puede ser vacio ni nulo. | "Los apellidos son obligatorios." |
+| `DateOfBirth` | No puede ser `default(DateTime)`. | "La fecha de nacimiento es obligatoria." |
+| `DateOfBirth` | No puede ser una fecha futura. | "La fecha de nacimiento no puede ser una fecha futura." |
 
-### 10.2 Formato de Campos
+### Formato de campos
 
-| Campo        | Patrón Regex                              | Mensaje de Error                                                      |
-|--------------|-------------------------------------------|-----------------------------------------------------------------------|
-| `DocumentId` | `^[a-zA-Z0-9]+$`                          | "El documento de identidad solo acepta caracteres alfanuméricos."     |
-| `FirstNames` | `^[a-zA-ZáéíóúÁÉÍÓÚüÜñÑ\s]+$`            | "Los nombres solo aceptan letras del alfabeto."                       |
-| `LastNames`  | `^[a-zA-ZáéíóúÁÉÍÓÚüÜñÑ\s]+$`            | "Los apellidos solo aceptan letras del alfabeto."                     |
+| Campo | Regla | Mensaje de error |
+|---|---|---|
+| `DocumentId` | Solo caracteres alfanumericos (`a-zA-Z0-9`). | "El documento de identidad solo acepta caracteres alfanumericos." |
+| `FirstNames` | Solo letras del alfabeto latino (incluye tildes y enie). | "Los nombres solo aceptan letras del alfabeto." |
+| `LastNames` | Solo letras del alfabeto latino (incluye tildes y enie). | "Los apellidos solo aceptan letras del alfabeto." |
 
-**Nota**: El patrón `LatinAlphabetPattern` acepta caracteres del alfabeto latino incluyendo vocales acentuadas (á, é, í, ó, ú), la diéresis (ü) y la eñe (ñ), tanto en mayúsculas como minúsculas, además de espacios.
+### Restricciones de contacto
 
-### 10.3 Información de Contacto
+| Regla | Mensaje de error |
+|---|---|
+| Maximo 2 numeros telefonicos. | "No se pueden registrar mas de 2 numeros telefonicos." |
+| Ningun numero telefonico puede estar vacio. | "Un numero telefonico no puede estar vacio." |
+| Maximo 2 correos electronicos. | "No se pueden registrar mas de 2 correos electronicos." |
+| Ningun correo puede estar vacio. | "Un correo electronico no puede estar vacio." |
+| Cada correo debe tener formato valido. | "El correo '{email}' no tiene un formato valido." |
+| Maximo 2 direcciones fisicas. | "No se pueden registrar mas de 2 direcciones." |
+| `AddressLine` de la direccion no puede estar vacia. | "La direccion fisica no puede estar vacia." |
+| Debe existir al menos 1 correo electronico **o** 1 direccion fisica. | "Debe registrarse al menos un correo electronico o una direccion." |
 
-| Regla                                          | Límite | Mensaje de Error                                                           |
-|------------------------------------------------|--------|----------------------------------------------------------------------------|
-| Máximo de números telefónicos por persona      | 2      | "No se pueden registrar más de 2 números telefónicos."                     |
-| Número telefónico no puede estar vacío         | -      | "Un número telefónico no puede estar vacío."                               |
-| Máximo de correos electrónicos por persona     | 2      | "No se pueden registrar más de 2 correos electrónicos."                    |
-| Correo electrónico no puede estar vacío        | -      | "Un correo electrónico no puede estar vacío."                              |
-| Formato de correo electrónico válido           | -      | "El correo '{email}' no tiene un formato válido."                          |
-| Máximo de direcciones físicas por persona      | 2      | "No se pueden registrar más de 2 direcciones."                             |
-| Dirección física no puede estar vacía          | -      | "La dirección física no puede estar vacía."                                |
-| Al menos un correo o dirección requerido       | 1+     | "Debe registrarse al menos un correo electrónico o una dirección."         |
+### Unicidad
 
-### 10.4 Validación de Duplicados (en `PersonService`)
-
-| Regla                                                | Mensaje de Error                                                          |
-|------------------------------------------------------|---------------------------------------------------------------------------|
-| No puede existir otra persona con el mismo documento | "Ya existe una persona registrada con el documento '{documentId}'."       |
+| Regla | Mensaje de error |
+|---|---|
+| No pueden existir dos personas con el mismo `DocumentId`. | "Ya existe una persona registrada con el documento '{documentId}'." |
 
 ---
 
-## 11. Flujo de Registro de Persona
+## Configuracion y Despliegue
 
-### 11.1 Diagrama de Secuencia
+### Requisitos Previos
 
-```
-Cliente              PersonService        PersonValidator       IPersonRepository
-  |                      |                      |                      |
-  |--- Register(dto) --->|                      |                      |
-  |                      |--- Validate(dto) --->|                      |
-  |                      |                      |--- ValidateRequired  |
-  |                      |                      |--- ValidateFormats   |
-  |                      |                      |--- ValidateContacts  |
-  |                      |<-- ValidationResult -|                      |
-  |                      |                      |                      |
-  |                      | [Si hay errores: retorna resultado]         |
-  |                      |                      |                      |
-  |                      |--- ExistsByDocumentId(docId) -------------->|
-  |                      |<-- bool (¿existe?) ----------------------------|
-  |                      |                      |                      |
-  |                      | [Si existe: agrega error y retorna]         |
-  |                      |                      |                      |
-  |                      |--- BuildPerson(dto)  |                      |
-  |                      |    (interno)         |                      |
-  |                      |                      |                      |
-  |                      |--- Register(person) ----------------------->|
-  |                      |    [BEGIN TRANSACTION]                       |
-  |                      |    [INSERT Person -> PersonId]               |
-  |                      |    [INSERT PhoneNumbers]                     |
-  |                      |    [INSERT EmailAddresses]                   |
-  |                      |    [INSERT PhysicalAddresses]                |
-  |                      |    [COMMIT]                                  |
-  |                      |<-- void -----------------------------------|
-  |                      |                      |                      |
-  |<-- ValidationResult -|                      |                      |
+| Componente | Version minima | Descripcion |
+|---|---|---|
+| .NET Framework | 4.8 | Runtime y SDK de desarrollo. |
+| Visual Studio | 2019+ | IDE recomendado (con carga de trabajo ASP.NET y WCF). |
+| SQL Server | 2016+ | Motor de base de datos (Express, Standard o Developer). |
+| IIS | 10.0 | Servidor web para hospedar el servicio WCF. |
+| IIS Express | (incluido en VS) | Servidor de desarrollo local. |
+
+### Configuracion de la Cadena de Conexion
+
+La cadena de conexion se define en `PersonRegistry.Service/Web.config`:
+
+```xml
+<connectionStrings>
+    <add name="PersonRegistryConnection"
+         connectionString="Data Source=localhost;Initial Catalog=PersonRegistry;Integrated Security=True;"
+         providerName="System.Data.SqlClient" />
+</connectionStrings>
 ```
 
-### 11.2 Ejemplo de Payload de Entrada
+| Parametro | Valor por defecto | Descripcion |
+|---|---|---|
+| `Data Source` | `localhost` | Servidor SQL Server. |
+| `Initial Catalog` | `PersonRegistry` | Nombre de la base de datos. |
+| `Integrated Security` | `True` | Usa autenticacion Windows. Cambiar a `User ID=...;Password=...` para autenticacion SQL. |
 
-```json
+### Configuracion WCF
+
+La configuracion de comportamientos WCF se encuentra en `Web.config`:
+
+```xml
+<system.serviceModel>
+    <behaviors>
+        <serviceBehaviors>
+            <behavior>
+                <serviceMetadata httpGetEnabled="true" httpsGetEnabled="true"/>
+                <serviceDebug includeExceptionDetailInFaults="false"/>
+            </behavior>
+        </serviceBehaviors>
+    </behaviors>
+    <protocolMapping>
+        <add binding="basicHttpsBinding" scheme="https" />
+    </protocolMapping>
+    <serviceHostingEnvironment
+        aspNetCompatibilityEnabled="true"
+        multipleSiteBindingsEnabled="true" />
+</system.serviceModel>
+```
+
+| Configuracion | Valor | Notas |
+|---|---|---|
+| `serviceMetadata httpGetEnabled` | `true` | Habilita la publicacion de WSDL via HTTP GET. **Desactivar en produccion** si no se requiere descubrimiento. |
+| `serviceDebug includeExceptionDetailInFaults` | `false` | En produccion debe mantenerse en `false`. Cambiar a `true` solo para depuracion local. |
+| `basicHttpsBinding` | Esquema `https` | Enlace predeterminado para comunicacion segura. |
+| `aspNetCompatibilityEnabled` | `true` | Permite integracion con el pipeline de ASP.NET. |
+
+### Despliegue en IIS
+
+1. **Crear la base de datos:** Ejecutar el script SQL de la seccion [Script de Creacion de Base de Datos](#script-de-creacion-de-base-de-datos).
+2. **Compilar la solucion:** `Build > Build Solution` en Visual Studio o `msbuild PersonRegistry.slnx /p:Configuration=Release`.
+3. **Publicar el proyecto `PersonRegistry.Service`:** Click derecho sobre el proyecto > `Publish` > Seleccionar perfil de publicacion (File System, Web Deploy, etc.).
+4. **Crear un sitio o aplicacion en IIS:**
+   - Application Pool: .NET Framework 4.8, Pipeline integrado.
+   - Apuntar el directorio fisico a la carpeta publicada.
+5. **Configurar la cadena de conexion** en el `Web.config` del sitio desplegado segun el entorno.
+6. **Verificar la URL del servicio:** Navegar a `http://<servidor>/PersonRegistrationService.svc` para verificar que el WSDL se genera correctamente.
+
+---
+
+## Flujo de Ejecucion
+
+El siguiente diagrama muestra el flujo completo de una solicitud de registro:
+
+```
+  Cliente SOAP
+      │
+      │  PersonRegistrationRequest (SOAP/XML)
+      ▼
+┌─────────────────────────────────────────────┐
+│  PersonRegistrationService.RegisterPerson() │  ◄── Capa WCF
+│  - Valida request != null                   │
+│  - MapRequestToDto()                        │
+└─────────────┬───────────────────────────────┘
+              │ PersonRegistrationDto
+              ▼
+┌─────────────────────────────────────────────┐
+│  PersonService.Register(dto)                │  ◄── Capa Aplicacion
+│  - PersonValidator.Validate(dto)            │
+│  - repository.ExistsByDocumentId()          │
+│  - BuildPerson(dto)                         │
+│  - repository.Register(person)              │
+└──────┬──────────────┬───────────────────────┘
+       │              │
+       │ Validacion   │ Persistencia
+       ▼              ▼
+┌──────────────┐  ┌───────────────────────────┐
+│ PersonValid. │  │ SqlPersonRepository       │  ◄── Capa Infraestructura
+│ .Validate()  │  │  BEGIN TRANSACTION        │
+│              │  │  INSERT Persons           │
+│ Retorna      │  │  INSERT PhoneNumbers      │
+│ Validation   │  │  INSERT EmailAddresses    │
+│ Result       │  │  INSERT PhysicalAddresses │
+│              │  │  COMMIT                   │
+└──────────────┘  └───────────────────────────┘
+                          │
+                          ▼
+                  ┌───────────────┐
+                  │  SQL Server   │
+                  │  PersonRegistry│
+                  │  (schema:     │
+                  │   registry)   │
+                  └───────────────┘
+```
+
+---
+
+## Ejemplo de Consumo del Servicio
+
+### Desde un cliente .NET (C#)
+
+```csharp
+// 1. Agregar referencia de servicio en Visual Studio:
+//    Click derecho en References > Add Service Reference
+//    URL: http://<servidor>/PersonRegistrationService.svc
+
+using (var client = new PersonRegistrationServiceClient())
 {
-  "DocumentId": "ABC123456",
-  "FirstNames": "Juan Carlos",
-  "LastNames": "García López",
-  "DateOfBirth": "1990-05-15",
-  "PhoneNumbers": [
-    "+1234567890",
-    "+0987654321"
-  ],
-  "EmailAddresses": [
-    "juan.garcia@ejemplo.com"
-  ],
-  "PhysicalAddresses": [
+    var request = new PersonRegistrationRequest
     {
-      "AddressLine": "Calle Principal 123, Apto 4B",
-      "City": "Ciudad Capital",
-      "State": "Estado Central",
-      "Country": "País"
+        DocumentId = "CC98765432",
+        FirstNames = "Maria Jose",
+        LastNames = "Lopez Garcia",
+        DateOfBirth = new DateTime(1985, 3, 20),
+        PhoneNumbers = new List<string> { "3109876543" },
+        EmailAddresses = new List<string> { "maria.jose@correo.com" },
+        PhysicalAddresses = new List<PhysicalAddressRequest>
+        {
+            new PhysicalAddressRequest
+            {
+                AddressLine = "Carrera 45 # 12-30",
+                City = "Bogota",
+                State = "Cundinamarca",
+                Country = "Colombia"
+            }
+        }
+    };
+
+    try
+    {
+        var response = client.RegisterPerson(request);
+        Console.WriteLine($"Exito: {response.Success} - {response.Message}");
     }
-  ]
+    catch (FaultException<PersonRegistrationFault> ex)
+    {
+        Console.WriteLine($"Error: {ex.Detail.Message}");
+        foreach (var error in ex.Detail.ValidationErrors)
+            Console.WriteLine($"  - {error}");
+    }
 }
 ```
 
-### 11.3 Posibles Resultados
+### Solicitud SOAP (XML crudo)
 
-| Escenario                          | `IsValid` | `Errors`                                        |
-|------------------------------------|-----------|--------------------------------------------------|
-| Registro exitoso                   | `true`    | Lista vacía                                     |
-| Datos faltantes                    | `false`   | Mensajes de campos obligatorios                 |
-| Formato inválido                   | `false`   | Mensajes de formato incorrecto                  |
-| Documento duplicado                | `false`   | Mensaje de persona ya registrada                |
-| Múltiples errores simultáneos      | `false`   | Lista con todos los errores encontrados         |
+```xml
+<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/">
+  <s:Body>
+    <RegisterPerson xmlns="http://tempuri.org/">
+      <request xmlns:d4p1="http://schemas.datacontract.org/2004/07/PersonRegistry.Service.Contracts"
+               xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+        <d4p1:DocumentId>CC98765432</d4p1:DocumentId>
+        <d4p1:FirstNames>Maria Jose</d4p1:FirstNames>
+        <d4p1:LastNames>Lopez Garcia</d4p1:LastNames>
+        <d4p1:DateOfBirth>1985-03-20T00:00:00</d4p1:DateOfBirth>
+        <d4p1:PhoneNumbers>
+          <d5p1:string xmlns:d5p1="http://schemas.microsoft.com/2003/10/Serialization/Arrays">3109876543</d5p1:string>
+        </d4p1:PhoneNumbers>
+        <d4p1:EmailAddresses>
+          <d5p1:string xmlns:d5p1="http://schemas.microsoft.com/2003/10/Serialization/Arrays">maria.jose@correo.com</d5p1:string>
+        </d4p1:EmailAddresses>
+        <d4p1:PhysicalAddresses>
+          <d4p1:PhysicalAddressRequest>
+            <d4p1:AddressLine>Carrera 45 # 12-30</d4p1:AddressLine>
+            <d4p1:City>Bogota</d4p1:City>
+            <d4p1:State>Cundinamarca</d4p1:State>
+            <d4p1:Country>Colombia</d4p1:Country>
+          </d4p1:PhysicalAddressRequest>
+        </d4p1:PhysicalAddresses>
+      </request>
+    </RegisterPerson>
+  </s:Body>
+</s:Envelope>
+```
 
----
+### Respuesta exitosa (SOAP)
 
-## 12. Configuración y Despliegue
+```xml
+<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/">
+  <s:Body>
+    <RegisterPersonResponse xmlns="http://tempuri.org/">
+      <RegisterPersonResult xmlns:d4p1="http://schemas.datacontract.org/2004/07/PersonRegistry.Service.Contracts"
+                            xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+        <d4p1:Message>Persona registrada exitosamente.</d4p1:Message>
+        <d4p1:Success>true</d4p1:Success>
+      </RegisterPersonResult>
+    </RegisterPersonResponse>
+  </s:Body>
+</s:Envelope>
+```
 
-### 12.1 Requisitos Previos
+### Respuesta con error de validacion (SOAP Fault)
 
-| Requisito                    | Versión Mínima     | Descripción                                     |
-|------------------------------|--------------------|-------------------------------------------------|
-| .NET Framework               | 4.8                | Framework de ejecución                          |
-| SQL Server                   | 2016+              | Motor de base de datos                          |
-| IIS                          | 10+                | Servidor web para hosting WCF                   |
-| Visual Studio                | 2017+              | IDE de desarrollo (soporte para `.slnx`)        |
-
-### 12.2 Configuración de Base de Datos
-
-1. Crear la base de datos `PersonRegistry` en SQL Server.
-2. Crear el esquema `registry`.
-3. Ejecutar los scripts DDL de la sección [9.2](#92-esquema-sql-inferido) para crear las tablas.
-4. Configurar la cadena de conexión en `Web.config` según el entorno.
-
-### 12.3 Configuración de IIS
-
-1. Crear un nuevo sitio web o aplicación virtual en IIS.
-2. Apuntar al directorio físico del proyecto `PersonRegistry.Service`.
-3. Configurar el pool de aplicaciones con .NET Framework 4.8 y pipeline integrado.
-4. Verificar que la autenticación Windows integrada esté habilitada si se usa `Integrated Security=True`.
-
-### 12.4 Variables de Entorno por Ambiente
-
-| Ambiente     | Archivo de Configuración   | Consideraciones                                    |
-|--------------|----------------------------|----------------------------------------------------|
-| Desarrollo   | `Web.config`               | `debug="true"`, metadatos WSDL habilitados         |
-| Debug        | `Web.Debug.config`         | Sin transformaciones específicas                   |
-| Release      | `Web.Release.config`       | Eliminación del atributo `debug` en compilación    |
-
----
-
-## 13. Dependencias y Paquetes NuGet
-
-### 13.1 Dependencias del Framework (.NET Framework 4.8)
-
-Todos los proyectos comparten las siguientes referencias del framework:
-
-| Referencia                         | Uso Principal                                     |
-|------------------------------------|---------------------------------------------------|
-| `System`                           | Tipos base y funcionalidades fundamentales        |
-| `System.Core`                      | LINQ, expresiones lambda                          |
-| `System.Data`                      | ADO.NET para acceso a datos                       |
-| `System.Xml`                       | Procesamiento XML                                 |
-| `System.Xml.Linq`                  | LINQ to XML                                       |
-| `System.Net.Http`                  | Clientes HTTP                                     |
-| `Microsoft.CSharp`                 | Soporte para dynamic y late binding               |
-| `System.Data.DataSetExtensions`    | Extensiones para DataSet/DataTable                |
-
-### 13.2 Dependencias Adicionales del Proyecto Service
-
-| Referencia                           | Uso Principal                                  |
-|--------------------------------------|------------------------------------------------|
-| `System.Configuration`              | Lectura de archivos de configuración           |
-| `System.ServiceModel`               | Framework WCF                                  |
-| `System.ServiceModel.Web`           | Soporte para servicios REST en WCF             |
-| `System.Runtime.Serialization`      | Serialización de contratos de datos            |
-| `System.Web`                        | Infraestructura ASP.NET                        |
-| `System.Web.Extensions`             | AJAX y JSON en ASP.NET                         |
-| `System.Web.Services`               | Servicios web ASP.NET                          |
-| `System.Web.DynamicData`            | Scaffolding dinámico de datos                  |
-| `System.Web.Entity`                 | Soporte Entity Framework en web                |
-| `System.Web.ApplicationServices`    | Servicios de autenticación y perfiles          |
-| `System.EnterpriseServices`         | Servicios COM+                                 |
-| `System.Drawing`                    | Gráficos y procesamiento de imágenes           |
-
-### 13.3 Paquetes NuGet (Proyecto de Pruebas)
-
-| Paquete                                     | Versión | Licencia  |
-|---------------------------------------------|---------|-----------|
-| `MSTest.TestAdapter`                        | 2.2.10  | MIT       |
-| `MSTest.TestFramework`                      | 2.2.10  | MIT       |
-| `Moq`                                      | 4.20.72 | BSD-3     |
-| `Castle.Core`                               | 5.1.1   | Apache-2.0|
-| `System.Runtime.CompilerServices.Unsafe`    | 4.5.3   | MIT       |
-| `System.Threading.Tasks.Extensions`         | 4.5.4   | MIT       |
+```xml
+<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/">
+  <s:Body>
+    <s:Fault>
+      <faultcode>s:Client</faultcode>
+      <faultstring xml:lang="es-CO">Validacion fallida.</faultstring>
+      <detail>
+        <PersonRegistrationFault xmlns="http://schemas.datacontract.org/2004/07/PersonRegistry.Service.Faults"
+                                 xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+          <Message>La solicitud contiene errores de validacion.</Message>
+          <ValidationErrors>
+            <string xmlns="http://schemas.microsoft.com/2003/10/Serialization/Arrays">El documento de identidad es obligatorio.</string>
+            <string xmlns="http://schemas.microsoft.com/2003/10/Serialization/Arrays">Los nombres son obligatorios.</string>
+          </ValidationErrors>
+        </PersonRegistrationFault>
+      </detail>
+    </s:Fault>
+  </s:Body>
+</s:Envelope>
+```
 
 ---
 
-## 14. Guía de Contribución
+## Dependencias del Proyecto
 
-### 14.1 Convenciones de Código
+### Referencias del Framework (.NET 4.8)
 
-- **Idioma del código**: Inglés para identificadores (nombres de clases, métodos, propiedades).
-- **Idioma de mensajes de usuario**: Español (mensajes de validación, errores de negocio).
-- **Naming conventions**: PascalCase para clases, métodos y propiedades públicas. camelCase con prefijo `_` para campos privados.
-- **Encapsulamiento**: Setters privados en entidades de dominio. Listas internas expuestas como `IReadOnlyList<T>`.
+| Proyecto | Referencias clave |
+|---|---|
+| `PersonRegistry.Domain` | `System`, `System.Core` |
+| `PersonRegistry.Application` | `System`, `System.Core` + referencia a `Domain` |
+| `PersonRegistry.Infrastructure` | `System`, `System.Configuration`, `System.Data` + referencia a `Domain` |
+| `PersonRegistry.Service` | `System.ServiceModel`, `System.Runtime.Serialization`, `System.Web`, `System.Configuration` + referencias a `Application`, `Domain`, `Infrastructure` |
 
-### 14.2 Patrones a Seguir
+### Paquetes NuGet (solo en Tests)
 
-1. **Nuevas entidades**: Implementar dos constructores (creación + rehidratación).
-2. **Nuevos repositorios**: Definir interfaz en `Domain/Interfaces`, implementar en `Infrastructure/Repositories`.
-3. **Nuevos DTOs**: Crear en `Application/DTOs`, inicializar colecciones en el constructor.
-4. **Nuevas validaciones**: Agregar métodos privados en `PersonValidator` y llamarlos desde `Validate()`.
-5. **Nuevas queries SQL**: Utilizar siempre parámetros tipados (`SqlDbType`) para prevenir SQL Injection.
-
-### 14.3 Consideraciones de Seguridad
-
-- **SQL Injection**: Todas las queries utilizan parámetros tipados con `SqlDbType`. Nunca concatenar valores directamente en las queries SQL.
-- **Manejo de nulos**: Utilizar `(object)value ?? DBNull.Value` para campos nullable en SQL.
-- **Información de excepción**: `includeExceptionDetailInFaults` debe permanecer `false` en producción.
-- **Metadatos WSDL**: Considerar deshabilitar `serviceMetadata` en producción si no es necesario.
-
----
-
-## 15. Glosario
-
-| Término                 | Definición                                                                                     |
-|-------------------------|------------------------------------------------------------------------------------------------|
-| **Aggregate Root**      | Entidad principal que actúa como punto de acceso a un conjunto de objetos relacionados          |
-| **ADO.NET**             | Framework de acceso a datos de .NET que permite interacción directa con bases de datos          |
-| **Clean Architecture**  | Patrón arquitectónico que separa el software en capas con dependencias hacia el centro          |
-| **DTO**                 | Data Transfer Object - objeto para transportar datos entre capas sin lógica de negocio          |
-| **DIP**                 | Dependency Inversion Principle - las capas superiores no dependen de las inferiores             |
-| **Rehidratación**       | Proceso de reconstruir una entidad de dominio a partir de datos persistidos                     |
-| **SCOPE_IDENTITY()**    | Función SQL Server que retorna el último valor de identidad generado en el ámbito actual       |
-| **SRP**                 | Single Responsibility Principle - cada clase tiene una única razón de cambio                   |
-| **WCF**                 | Windows Communication Foundation - framework de Microsoft para construir servicios distribuidos |
-| **WSDL**                | Web Services Description Language - lenguaje XML para describir servicios web                   |
+| Paquete | Version |
+|---|---|
+| MSTest.TestFramework | 2.2.10 |
+| MSTest.TestAdapter | 2.2.10 |
+| Microsoft.NET.Test.Sdk | 17.5.0 |
+| Moq | 4.20.72 |
+| Castle.Core | 5.1.1 |
+| Microsoft.CodeCoverage | 17.5.0 |
+| System.Runtime.CompilerServices.Unsafe | 4.5.3 |
+| System.Threading.Tasks.Extensions | 4.5.4 |
 
 ---
 
-> **Versión del documento**: 1.0.0
-> **Última actualización**: Abril 2026
-> **Autor**: Kevin H. Tovar L.
-> 
+## Guia de Contribucion
+
+### Convenciones de codigo
+
+- **Idioma del dominio:** Los mensajes de validacion, nombres de propiedades de dominio y documentacion interna estan en **espanol**, reflejando el contexto de negocio.
+- **Idioma del codigo:** Nombres de clases, metodos, variables y namespaces estan en **ingles**.
+- **Encapsulacion:** Todas las propiedades de entidades de dominio usan `private set`. Las colecciones internas se exponen como `IReadOnlyList<T>`.
+- **Nomenclatura:** PascalCase para clases, metodos y propiedades publicas. Prefijo `_` (underscore) para campos privados (`_personRepository`, `_validator`).
+- **Organizacion:** Cada clase en su propio archivo, agrupadas por responsabilidad en carpetas (`Entities`, `DTOs`, `Validators`, `Contracts`, `Faults`, `Repositories`, `Services`).
+
+### Ejecutar pruebas
+
+Las pruebas unitarias se ejecutan con el test runner de Visual Studio o desde la linea de comandos:
+
+```bash
+# Desde Visual Studio
+Test > Run All Tests
+
+# Desde la linea de comandos (requiere vstest.console.exe)
+vstest.console.exe PersonRegistry.Tests\bin\Debug\PersonRegistry.Tests.dll
+```
+
+### Agregar nuevas funcionalidades
+
+1. Definir la entidad o value object en `PersonRegistry.Domain`.
+2. Actualizar o crear la interfaz de repositorio en `PersonRegistry.Domain/Interfaces`.
+3. Crear/actualizar el DTO en `PersonRegistry.Application/DTOs`.
+4. Implementar la logica de validacion en `PersonRegistry.Application/Validators`.
+5. Actualizar el servicio de aplicacion en `PersonRegistry.Application/Services`.
+6. Implementar el repositorio concreto en `PersonRegistry.Infrastructure/Repositories`.
+7. Actualizar los contratos WCF y la implementacion del servicio en `PersonRegistry.Service`.
+8. Escribir pruebas unitarias en `PersonRegistry.Tests`.
