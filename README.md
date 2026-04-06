@@ -807,35 +807,88 @@ El proyecto de pruebas unitarias está configurado con **MSTest** como framework
 ### 9.1 Diagrama Entidad-Relación
 
 ```
-+---------------------+       +---------------------+
-|  registry.Persons   |       | registry.PhoneNumbers|
-|---------------------|       |---------------------|
-| PersonId (PK, INT)  |<----->| PhoneNumberId (PK)  |
-| DocumentId (NVARCHAR)|       | PersonId (FK, INT)  |
-| FirstNames (NVARCHAR)|       | Number (NVARCHAR)   |
-| LastNames (NVARCHAR) |       | CreatedAt (DATETIME)|
-| DateOfBirth (DATE)   |       +---------------------+
-| CreatedAt (DATETIME) |
-+---------------------+       +----------------------+
-        |                     | registry.EmailAddresses|
-        |                     |----------------------|
-        +-------------------->| EmailAddressId (PK)  |
-        |                     | PersonId (FK, INT)   |
-        |                     | Address (NVARCHAR)   |
-        |                     | CreatedAt (DATETIME) |
-        |                     +----------------------+
-        |
-        |                     +-------------------------+
-        |                     | registry.PhysicalAddresses|
-        +-------------------->|-------------------------|
-                              | PhysicalAddressId (PK)  |
-                              | PersonId (FK, INT)      |
-                              | AddressLine (NVARCHAR)  |
-                              | City (NVARCHAR, NULL)   |
-                              | State (NVARCHAR, NULL)  |
-                              | Country (NVARCHAR, NULL)|
-                              | CreatedAt (DATETIME)    |
-                              +-------------------------+
+
+<div id="erd" style="padding: 1rem 0;"></div>
+<script type="module">
+import mermaid from 'https://esm.sh/mermaid@11/dist/mermaid.esm.min.mjs';
+const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+await document.fonts.ready;
+mermaid.initialize({
+  startOnLoad: false,
+  theme: 'base',
+  fontFamily: '"Anthropic Sans", sans-serif',
+  themeVariables: {
+    darkMode: dark,
+    fontSize: '13px',
+    fontFamily: '"Anthropic Sans", sans-serif',
+    lineColor: dark ? '#9c9a92' : '#73726c',
+    textColor: dark ? '#c2c0b6' : '#3d3d3a',
+    primaryColor: dark ? '#2a2a40' : '#EEEDFE',
+    primaryBorderColor: dark ? '#534AB7' : '#534AB7',
+    primaryTextColor: dark ? '#c2c0b6' : '#26215C',
+  },
+});
+const { svg } = await mermaid.render('erd-svg', `erDiagram
+  Persons {
+    int PersonId PK
+    nvarchar DocumentId UK
+    nvarchar FirstNames
+    nvarchar LastNames
+    date DateOfBirth
+    datetime CreatedAt
+  }
+  PhoneNumbers {
+    int PhoneNumberId PK
+    int PersonId FK
+    nvarchar Number
+    datetime CreatedAt
+  }
+  EmailAddresses {
+    int EmailAddressId PK
+    int PersonId FK
+    nvarchar Address
+    datetime CreatedAt
+  }
+  PhysicalAddresses {
+    int PhysicalAddressId PK
+    int PersonId FK
+    nvarchar AddressLine
+    nvarchar City
+    nvarchar State
+    nvarchar Country
+    datetime CreatedAt
+  }
+  Persons ||--o{ PhoneNumbers : "tiene (max 2)"
+  Persons ||--o{ EmailAddresses : "tiene (max 2)"
+  Persons ||--o{ PhysicalAddresses : "tiene (max 2)"
+`);
+document.getElementById('erd').innerHTML = svg;
+
+document.querySelectorAll('#erd svg .node').forEach(node => {
+  const firstPath = node.querySelector('path[d]');
+  if (!firstPath) return;
+  const d = firstPath.getAttribute('d');
+  const nums = d.match(/-?[\d.]+/g)?.map(Number);
+  if (!nums || nums.length < 8) return;
+  const xs = [nums[0], nums[2], nums[4], nums[6]];
+  const ys = [nums[1], nums[3], nums[5], nums[7]];
+  const x = Math.min(...xs), y = Math.min(...ys);
+  const w = Math.max(...xs) - x, h = Math.max(...ys) - y;
+  const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+  rect.setAttribute('x', x); rect.setAttribute('y', y);
+  rect.setAttribute('width', w); rect.setAttribute('height', h);
+  rect.setAttribute('rx', '8');
+  for (const a of ['fill', 'stroke', 'stroke-width', 'class', 'style']) {
+    if (firstPath.hasAttribute(a)) rect.setAttribute(a, firstPath.getAttribute(a));
+  }
+  firstPath.replaceWith(rect);
+});
+
+document.querySelectorAll('#erd svg .row-rect-odd path, #erd svg .row-rect-even path').forEach(p => {
+  p.setAttribute('stroke', 'none');
+});
+</script>
+
 ```
 
 ### 9.2 Esquema SQL Inferido
