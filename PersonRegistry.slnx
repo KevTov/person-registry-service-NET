@@ -1,7 +1,7 @@
 <Solution>
-  <Project Path="PersonRegistry.Application/PersonRegistry.Application.csproj" />
-  <Project Path="PersonRegistry.Domain/PersonRegistry.Domain.csproj" />
-  <Project Path="PersonRegistry.Infrastructure/PersonRegistry.Infrastructure.csproj" />
-  <Project Path="PersonRegistry.Service/PersonRegistry.Service.csproj" />
-  <Project Path="PersonRegistry.Tests/PersonRegistry.Tests.csproj" />
+  <Project Path="PersonRegistry.Application/PersonRegistry.Application.csproj" Id="5d82a4d7-dfca-40a8-b351-64b497d5f023" />
+  <Project Path="PersonRegistry.Domain/PersonRegistry.Domain.csproj" Id="39f52e6c-833e-4d48-9051-a7edf5aa66e4" />
+  <Project Path="PersonRegistry.Infrastructure/PersonRegistry.Infrastructure.csproj" Id="708a1af7-1f21-4a9b-9272-920f9bc950ad" />
+  <Project Path="PersonRegistry.Service/PersonRegistry.Service.csproj" Id="7c987dd3-aef0-4a41-b3a7-cc92bdf7dd1d" />
+  <Project Path="PersonRegistry.Tests/PersonRegistry.Tests.csproj" Id="35457a43-1d7f-4b97-989d-116d577efac3" />
 </Solution>
