@@ -806,10 +806,10 @@ El proyecto de pruebas unitarias está configurado con **MSTest** como framework
 
 ### 9.1 Diagrama Entidad-Relación
 
-```
+
 <img width="1041" height="823" alt="image" src="https://github.com/user-attachments/assets/2e2eb575-6f50-4613-9882-0967a3917943" />
 
-```
+
 
 ### 9.2 Esquema SQL Inferido
 
