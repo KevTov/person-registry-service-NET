@@ -22,7 +22,10 @@
 
 ## 1. Descripción General del Proyecto
 
+**Esta Documentacion la generé usando DeepWiki la cual mediante agentes analiza y desgloza muy bien las tecnologias usadas, arquitecturas, flujos de comunicación y demás.**
+
 **PersonRegistry Service** es un servicio backend desarrollado en **.NET Framework 4.8** que implementa un sistema de registro de personas. El servicio permite registrar personas con su información personal, datos de contacto (números telefónicos, correos electrónicos) y direcciones físicas.
+
 
 ### Propósito
 
